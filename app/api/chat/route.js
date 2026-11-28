@@ -21,6 +21,11 @@ const MAX_TEXT = 300; // characters per message
 const MAX_REPLY = 300;
 const MAX_BODY_BYTES = 32_000; // a real request is ~5 KB; anything bigger isn't from our app
 
+// Phone-number-like runs of digits (7+ characters, e.g. 604-555-0101 or +16045550101).
+// Hidden before anything goes to the AI, so a child's (or parent's) number never leaves.
+const PHONE_LIKE = /\+?\d[\d\s().-]{5,}\d/g;
+const hideNumbers = (text) => text.replace(PHONE_LIKE, '[number hidden]');
+
 // ---------------------------------------------------------------------------
 // Clean up whatever the browser sent. Never trust it.
 // ---------------------------------------------------------------------------
@@ -30,7 +35,7 @@ function cleanRequest(body) {
   const messages = (Array.isArray(b.messages) ? b.messages : [])
     .filter((m) => m && ROLES.includes(m.role) && typeof m.text === 'string' && m.text.trim())
     .slice(-HISTORY)
-    .map((m) => ({ role: m.role, text: m.text.trim().slice(0, MAX_TEXT) }));
+    .map((m) => ({ role: m.role, text: hideNumbers(m.text.trim().slice(0, MAX_TEXT)) }));
 
   const p = b.pet && typeof b.pet === 'object' ? b.pet : {};
   const pet = {
@@ -42,10 +47,11 @@ function cleanRequest(body) {
   const parentTasks = (Array.isArray(b.parentTasks) ? b.parentTasks : [])
     .filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string')
     .slice(0, 10)
-    .map((t) => ({ id: t.id.slice(0, 60), title: t.title.slice(0, 40) }));
+    .map((t) => ({ id: t.id.slice(0, 60), title: hideNumbers(t.title.slice(0, 40)) }));
 
+  // Names only: anything with a digit in it isn't a name (and could be a phone number).
   const contactNames = (Array.isArray(b.contactNames) ? b.contactNames : [])
-    .filter((n) => typeof n === 'string' && n.trim())
+    .filter((n) => typeof n === 'string' && n.trim() && !/\d/.test(n))
     .slice(0, 4)
     .map((n) => n.trim().slice(0, 20));
 
@@ -83,8 +89,11 @@ function cleanAiAnswer(raw, parentTasks, lastUserText) {
 export async function POST(request) {
   let req = { messages: [], pet: { glow: 0, friendship: 0, mood: 'happy' }, parentTasks: [], contactNames: [] };
   try {
+    // Check the header first (cheap), then the real size (the header can be missing).
     if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) throw new Error('too big');
-    req = cleanRequest(await request.json());
+    const raw = await request.text();
+    if (raw.length > MAX_BODY_BYTES) throw new Error('too big');
+    req = cleanRequest(JSON.parse(raw));
   } catch {
     // Bad or missing JSON: fall through to a friendly reply.
   }
@@ -93,7 +102,8 @@ export async function POST(request) {
   const fallback = () => Response.json(fallbackReply(lastUserText, { contactNames: req.contactNames }));
 
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey || req.messages.length === 0) return fallback();
+  // No key, or nothing from the child to answer: don't call the AI.
+  if (!apiKey || !lastUserText) return fallback();
 
   try {
     const client = new OpenAI({ apiKey, timeout: AI_TIMEOUT_MS, maxRetries: 0 });
