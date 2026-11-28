@@ -3,7 +3,12 @@
 import { useEffect, useRef } from 'react';
 import styles from './tabs.module.css';
 
-const STARTERS = ['Tell me a joke', "I'm bored", 'How are you?'];
+// Short label on the chip (fits one line), full sentence sent to Lumo.
+const STARTERS = [
+  { label: '😂 Joke', text: 'Tell me a joke' },
+  { label: '🥱 Bored', text: "I'm bored" },
+  { label: '👋 Hi!', text: 'Hi! How are you?' }, // starts with the label so it matches what was tapped
+];
 const STICK_PX = 40; // "at the bottom" if within this many px of it
 
 const prefersReducedMotion = () =>
@@ -101,18 +106,20 @@ export default function ChatTab({ messages = [], isThinking = false, actions, li
       </div>
 
       <div className={styles.chips}>
-        {STARTERS.map((text) => (
+        {STARTERS.map(({ label, text }) => (
           <button
             key={text}
             type="button"
             className={styles.chip}
+            aria-label={text}
+            title={text}
             // aria-disabled (not disabled) so keyboard focus isn't dropped while Lumo thinks
             aria-disabled={isThinking}
             onClick={() => {
               if (!isThinking) actions?.sendMessage(text);
             }}
           >
-            {text}
+            {label}
           </button>
         ))}
       </div>
