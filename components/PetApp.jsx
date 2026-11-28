@@ -10,27 +10,18 @@ export default function PetApp() {
   const { isLoaded, cooldowns, actions } = petState;
 
   const [tab, setTab] = useState(TABS[0].id);
-  const [bHolding, setBHolding] = useState(false); // physical B is being held
 
-  const step = (dir) => {
-    const i = TABS.findIndex((t) => t.id === tab);
-    setTab(TABS[(i + dir + TABS.length) % TABS.length].id);
+  // Physical buttons are always Feed / Nap / Play. Greyed out while loading
+  // or while that action is resting (cooldown).
+  const resting = {
+    feed: !isLoaded || cooldowns.feed,
+    nap: !isLoaded || cooldowns.sleep,
+    play: !isLoaded || cooldowns.play,
   };
 
-  // B does different things per tab. Pet tab: hold B = sleep (not while loading or
-  // cooling down). Chat tab: hold B = talk (coming next). No onBHold = the hold,
-  // and its ring, never starts.
-  const canSleep = tab === 'pet' && isLoaded && !cooldowns.sleep;
-
   return (
-    <Device
-      onA={() => step(-1)}
-      onB={() => {}}
-      onBHold={canSleep ? actions.sleep : undefined}
-      onBHoldChange={setBHolding}
-      onC={() => step(1)}
-    >
-      <Screen tab={tab} onTabChange={setTab} bHolding={bHolding} petState={petState} />
+    <Device onFeed={actions.feed} onNap={actions.sleep} onPlay={actions.play} resting={resting}>
+      <Screen tab={tab} onTabChange={setTab} petState={petState} />
     </Device>
   );
 }

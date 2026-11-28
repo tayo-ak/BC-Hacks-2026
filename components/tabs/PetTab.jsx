@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { LOW_STAT, isMood } from '@/lib/contract';
-import { HOLD_MS } from '../Device';
 import styles from './tabs.module.css';
 
 // 12×11 placeholder pet. o = outline, b = body, e = eyes/mouth, c = cheeks
@@ -36,6 +35,14 @@ function PixelPet() {
           ) : null,
         ),
       )}
+    </svg>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg className={styles.callIcon} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6.6 3.5 9 3l1.6 4.2-2 1.4a11 11 0 0 0 6.8 6.8l1.4-2L21 15l-.5 2.4A2.5 2.5 0 0 1 18 19.5 15.5 15.5 0 0 1 4.5 6 2.5 2.5 0 0 1 6.6 3.5Z" />
     </svg>
   );
 }
@@ -75,50 +82,21 @@ function useSprite(mood) {
 
 /**
  * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
- * bHolding: true while the device's physical B button is held (sleep is charging).
+ * Feed / Nap / Play are the device's physical buttons, so they're not on this screen.
  */
-export default function PetTab({ pet, cooldowns, actions, bHolding = false }) {
+export default function PetTab({ pet, contacts = [], suggestCall = false }) {
   const sprite = useSprite(pet.mood);
 
-  const bars = [
-    { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--butter)' },
-    { id: 'friendship', label: 'Friend', value: pet.friendship, fill: 'var(--lavender)' },
-  ];
+  // The device is connected to one parent: the first contact.
+  const parent = contacts?.[0];
 
-  // Sleep isn't a screen button: kids hold the device's B button (see PetApp).
-  const buttons = [
-    { id: 'feed', label: 'Feed', onClick: actions.feed, resting: cooldowns.feed, className: styles.feed },
-    { id: 'play', label: 'Play', onClick: actions.play, resting: cooldowns.play, className: styles.play },
+  const bars = [
+    { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--peach)' },
+    { id: 'friendship', label: 'Friend', value: pet.friendship, fill: 'var(--cotton-candy)' },
   ];
 
   return (
     <div className={styles.petTab}>
-      <div className={styles.petStage}>
-        <div className={styles.bounce}>
-          {sprite ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.sprite} src={sprite} alt={`${pet.name} is ${pet.mood}`} />
-          ) : (
-            <PixelPet />
-          )}
-        </div>
-      </div>
-
-      <div className={styles.actions}>
-        {buttons.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            className={`${styles.action} ${b.className}`}
-            onClick={() => b.onClick()}
-            disabled={b.resting}
-            title={b.resting ? `${b.label} is resting` : undefined}
-          >
-            {b.label}
-          </button>
-        ))}
-      </div>
-
       <div className={styles.stats}>
         {bars.map((s) => (
           <div key={s.id} className={`${styles.stat} ${s.value < LOW_STAT ? styles.low : ''}`}>
@@ -133,27 +111,36 @@ export default function PetTab({ pet, cooldowns, actions, bHolding = false }) {
             >
               <div className={styles.barFill} style={{ width: `${s.value}%`, background: s.fill }} />
             </div>
+            <span className={styles.statValue} aria-hidden="true">
+              {s.value}
+            </span>
           </div>
         ))}
       </div>
 
-      <p className={`${styles.hint} ${cooldowns.sleep ? styles.hintResting : ''}`}>
-        Hold{' '}
-        <span className={styles.hintKey}>
-          B
-          {bHolding && (
-            <svg
-              className={styles.holdRing}
-              viewBox="0 0 100 100"
-              style={{ '--hold-ms': `${HOLD_MS}ms` }}
-              aria-hidden="true"
-            >
-              <circle cx="50" cy="50" r="44" pathLength="100" />
-            </svg>
+      <div className={styles.petStage}>
+        <div className={styles.bounce}>
+          {sprite ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className={styles.sprite} src={sprite} alt={`${pet.name} is ${pet.mood}`} />
+          ) : (
+            <PixelPet />
           )}
-        </span>{' '}
-        to sleep zZ
-      </p>
+        </div>
+      </div>
+
+      <div className={styles.callRow}>
+        {parent && (
+          <a
+            className={`${styles.call} ${suggestCall ? styles.callSuggested : ''}`}
+            href={`tel:${parent.phone}`}
+            aria-label={`Call ${parent.name}`}
+          >
+            <PhoneIcon />
+            Call
+          </a>
+        )}
+      </div>
     </div>
   );
 }

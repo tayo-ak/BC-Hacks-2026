@@ -1,19 +1,20 @@
 'use client';
 
-import { PET_NAME } from '@/lib/contract';
 import PetTab from './tabs/PetTab';
+import TasksTab from './tabs/TasksTab';
+import GamesTab from './tabs/GamesTab';
 import ChatTab from './tabs/ChatTab';
-import ActivitiesTab from './tabs/ActivitiesTab';
 import styles from './Screen.module.css';
 
 export const TABS = [
   { id: 'pet', label: 'Pet', Component: PetTab },
+  { id: 'tasks', label: 'Tasks', Component: TasksTab },
+  { id: 'games', label: 'Games', Component: GamesTab },
   { id: 'chat', label: 'Chat', Component: ChatTab },
-  { id: 'activities', label: 'Activities', Component: ActivitiesTab },
 ];
 
 // petState: everything usePet() returns (see lib/contract.js), passed to every tab.
-export default function Screen({ tab, onTabChange, bHolding = false, petState }) {
+export default function Screen({ tab, onTabChange, petState }) {
   if (!petState?.isLoaded) {
     return (
       <div className={styles.loading} role="status">
@@ -28,8 +29,6 @@ export default function Screen({ tab, onTabChange, bHolding = false, petState })
 
   return (
     <div className={styles.screen}>
-      <header className={styles.header}>{PET_NAME}</header>
-
       <nav className={styles.tabs} role="tablist" aria-label="Screens">
         {TABS.map((t) => (
           <button
@@ -46,7 +45,7 @@ export default function Screen({ tab, onTabChange, bHolding = false, petState })
       </nav>
 
       <div className={styles.content} role="tabpanel">
-        <Active {...petState} bHolding={bHolding} />
+        <Active {...petState} />
       </div>
     </div>
   );

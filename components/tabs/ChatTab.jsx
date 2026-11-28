@@ -1,7 +1,16 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './tabs.module.css';
+
+function MicIcon() {
+  return (
+    <svg className={styles.talkIcon} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+    </svg>
+  );
+}
 
 // Short label on the chip (fits one line), full sentence sent to Lumo.
 const STARTERS = [
@@ -16,9 +25,56 @@ const prefersReducedMotion = () =>
 
 /**
  * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
- * listening: true while the child is holding B to talk (wired up in the next step).
+ * Kids talk by holding the on-screen "Hold to talk" button.
+ * onTalkStart / onTalkEnd: optional, called when the hold starts/ends
+ * (speech-to-text gets wired up to these in the next step).
+ * listening: optional, forces the "Listening..." state from outside.
  */
-export default function ChatTab({ messages = [], isThinking = false, actions, listening = false }) {
+export default function ChatTab({
+  messages = [],
+  isThinking = false,
+  actions,
+  listening = false,
+  onTalkStart,
+  onTalkEnd,
+}) {
+  const [holding, setHolding] = useState(false); // talk button is held down (for display)
+  const holdingRef = useRef(false); // same, but always current (pointerup + lostpointercapture both fire)
+  const pointerRef = useRef(null); // the finger/mouse that started the hold
+  const onTalkEndRef = useRef(onTalkEnd);
+  const isListening = listening || holding;
+
+  useEffect(() => {
+    onTalkEndRef.current = onTalkEnd;
+  }, [onTalkEnd]);
+
+  // Leaving the Chat tab (or the screen unmounting) mid-hold still ends the hold,
+  // so the microphone never stays on.
+  useEffect(
+    () => () => {
+      if (holdingRef.current) onTalkEndRef.current?.();
+    },
+    [],
+  );
+
+  const startTalk = () => {
+    if (holdingRef.current || isThinking) return;
+    holdingRef.current = true;
+    setHolding(true);
+    onTalkStart?.();
+  };
+  const endTalk = () => {
+    if (!holdingRef.current) return;
+    holdingRef.current = false;
+    pointerRef.current = null;
+    setHolding(false);
+    onTalkEnd?.();
+  };
+  // Pointer events only count for the pointer that started the hold.
+  const endTalkFor = (e) => {
+    if (pointerRef.current === null || e.pointerId === pointerRef.current) endTalk();
+  };
+
   const scrollRef = useRef(null); // the scrolling box
   const listRef = useRef(null); // the messages inside it
   const atBottom = useRef(true); // is the child reading the newest message?
@@ -92,7 +148,7 @@ export default function ChatTab({ messages = [], isThinking = false, actions, li
           </ol>
         </div>
 
-        {listening && (
+        {isListening && (
           <div className={styles.listening} aria-hidden="true">
             <span className={styles.listeningDot} />
             Listening...
@@ -102,7 +158,7 @@ export default function ChatTab({ messages = [], isThinking = false, actions, li
 
       {/* Always on the page so screen readers notice when the text changes */}
       <div className={styles.srOnly} role="status" aria-live="polite">
-        {listening ? 'Listening' : lastPetText}
+        {isListening ? 'Listening' : lastPetText}
       </div>
 
       <div className={styles.chips}>
@@ -124,9 +180,37 @@ export default function ChatTab({ messages = [], isThinking = false, actions, li
         ))}
       </div>
 
-      <p className={styles.hint}>
-        Hold <span className={styles.hintKey}>B</span> to talk
-      </p>
+      <div className={styles.talkRow}>
+        <button
+          type="button"
+          className={`${styles.talk} ${isListening ? styles.talkActive : ''}`}
+          aria-pressed={isListening}
+          aria-disabled={isThinking}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || holdingRef.current) return; // left click / one finger only
+            pointerRef.current = e.pointerId;
+            e.currentTarget.setPointerCapture?.(e.pointerId); // keep the hold if the finger slides a bit
+            startTalk();
+          }}
+          onPointerUp={endTalkFor}
+          onPointerCancel={endTalkFor}
+          onLostPointerCapture={endTalkFor}
+          onBlur={endTalk}
+          onKeyDown={(e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+              e.preventDefault();
+              startTalk();
+            }
+          }}
+          onKeyUp={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') endTalk();
+          }}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <MicIcon />
+          {isListening ? 'Listening...' : 'Hold to talk'}
+        </button>
+      </div>
     </div>
   );
 }
