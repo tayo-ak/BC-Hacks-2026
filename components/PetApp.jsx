@@ -17,9 +17,10 @@ export default function PetApp() {
     setTab(TABS[(i + dir + TABS.length) % TABS.length].id);
   };
 
-  // Hold B = sleep. Disabled while loading or while sleep is cooling down
-  // (no onBHold means the hold, and its ring, never starts).
-  const canSleep = isLoaded && !cooldowns.sleep;
+  // B does different things per tab. Pet tab: hold B = sleep (not while loading or
+  // cooling down). Chat tab: hold B = talk (coming next). No onBHold = the hold,
+  // and its ring, never starts.
+  const canSleep = tab === 'pet' && isLoaded && !cooldowns.sleep;
 
   return (
     <Device
