@@ -94,6 +94,14 @@
   box-shadow: 0 0 0 var(--outline);
 }
 
+/* Resting (cooldown): greyed out, no press effect */
+.action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 0 0.8cqw 0 var(--outline);
+}
+
 .action:focus-visible {
   outline: 3px dashed var(--outline);
   outline-offset: 2px;
@@ -143,6 +151,35 @@
   transition: width 400ms steps(8);
 }
 
+/* Below LOW_STAT: the bar pulses red (animation beats the inline fill colour) */
+.low .barFill {
+  animation: lowPulse 1s steps(1) infinite;
+}
+
+.low .bar {
+  animation: lowBorder 1s steps(1) infinite;
+}
+
+@keyframes lowPulse {
+  0% { background: var(--soft-alert); }
+  50% { background: transparent; }
+}
+
+@keyframes lowBorder {
+  0% { border-color: var(--soft-alert); }
+  50% { border-color: var(--outline); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .low .barFill {
+    animation: none;
+    background: var(--soft-alert) !important;
+  }
+  .low .bar {
+    animation: none;
+  }
+}
+
 /* "Hold B to sleep" hint, with a mini B that matches the device button */
 .hint {
   display: flex;
@@ -151,6 +188,11 @@
   gap: 1.2cqw;
   font-size: 3cqw;
   line-height: 1;
+}
+
+/* Sleep is cooling down */
+.hintResting {
+  opacity: 0.45;
 }
 
 .hintKey {

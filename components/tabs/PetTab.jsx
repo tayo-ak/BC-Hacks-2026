@@ -1,22 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { LOW_STAT, isMood } from '@/lib/contract';
 import { HOLD_MS } from '../Device';
 import styles from './tabs.module.css';
-
-const SPRITE_SRC = '/pet/idle.png';
-
-// Hard-coded until the usePet hook is ready.
-// Hidden values (names match the contract's stats). Not shown as bars.
-const HIDDEN = { hunger: 70, energy: 60, happiness: 80 };
-
-// Glow = average of the hidden full/energy/happy values.
-const glow = Math.round((HIDDEN.hunger + HIDDEN.energy + HIDDEN.happiness) / 3);
-
-const STATS = [
-  { id: 'glow', label: 'Glow', value: glow, fill: 'var(--butter)' },
-  { id: 'friendship', label: 'Friend', value: 55, fill: 'var(--lavender)' },
-];
 
 // 12×11 placeholder pet. o = outline, b = body, e = eyes/mouth, c = cheeks
 const PIXELS = [
@@ -33,20 +20,6 @@ const PIXELS = [
   '....oooo....',
 ];
 const PIXEL_CLASS = { o: styles.pxOutline, b: styles.pxBody, e: styles.pxOutline, c: styles.pxCheek };
-
-// Temporary handlers until the usePet hook provides real actions.
-function handleFeed() {
-  console.log('Pet fed!');
-}
-function handlePlay() {
-  console.log('Played with pet!');
-}
-
-// Sleep isn't a screen button: kids hold the device's B button (see PetApp).
-const ACTIONS = [
-  { id: 'feed', label: 'Feed', onClick: handleFeed, className: styles.feed },
-  { id: 'play', label: 'Play', onClick: handlePlay, className: styles.play },
-];
 
 function PixelPet() {
   return (
@@ -67,27 +40,64 @@ function PixelPet() {
   );
 }
 
-// bHolding: true while the device's physical B button is held (sleep is charging).
-export default function PetTab({ bHolding = false }) {
-  // Show the designer's sprite only once it has actually loaded; otherwise the pixel pet.
-  const [hasSprite, setHasSprite] = useState(false);
+/**
+ * Finds the best sprite for a mood: /pet/<mood>.png, then /pet/idle.png.
+ * Returns null if neither loads (the pixel pet is shown instead).
+ * Keeps the previous sprite on screen while the next one loads, so moods don't flicker.
+ */
+function useSprite(mood) {
+  const [src, setSrc] = useState(null);
 
   useEffect(() => {
-    const img = new Image();
-    img.onload = () => setHasSprite(true);
-    img.src = SPRITE_SRC;
-    return () => {
-      img.onload = null;
+    let cancelled = false;
+    const candidates = [...(isMood(mood) ? [`/pet/${mood}.png`] : []), '/pet/idle.png'];
+
+    const tryNext = (i) => {
+      if (cancelled) return;
+      if (i >= candidates.length) {
+        setSrc(null);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => !cancelled && setSrc(candidates[i]);
+      img.onerror = () => tryNext(i + 1);
+      img.src = candidates[i];
     };
-  }, []);
+
+    tryNext(0);
+    return () => {
+      cancelled = true;
+    };
+  }, [mood]);
+
+  return src;
+}
+
+/**
+ * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
+ * bHolding: true while the device's physical B button is held (sleep is charging).
+ */
+export default function PetTab({ pet, cooldowns, actions, bHolding = false }) {
+  const sprite = useSprite(pet.mood);
+
+  const bars = [
+    { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--butter)' },
+    { id: 'friendship', label: 'Friend', value: pet.friendship, fill: 'var(--lavender)' },
+  ];
+
+  // Sleep isn't a screen button: kids hold the device's B button (see PetApp).
+  const buttons = [
+    { id: 'feed', label: 'Feed', onClick: actions.feed, resting: cooldowns.feed, className: styles.feed },
+    { id: 'play', label: 'Play', onClick: actions.play, resting: cooldowns.play, className: styles.play },
+  ];
 
   return (
     <div className={styles.petTab}>
       <div className={styles.petStage}>
         <div className={styles.bounce}>
-          {hasSprite ? (
+          {sprite ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.sprite} src={SPRITE_SRC} alt="Your pet" />
+            <img className={styles.sprite} src={sprite} alt={`${pet.name} is ${pet.mood}`} />
           ) : (
             <PixelPet />
           )}
@@ -95,21 +105,23 @@ export default function PetTab({ bHolding = false }) {
       </div>
 
       <div className={styles.actions}>
-        {ACTIONS.map((a) => (
+        {buttons.map((b) => (
           <button
-            key={a.id}
+            key={b.id}
             type="button"
-            className={`${styles.action} ${a.className}`}
-            onClick={a.onClick}
+            className={`${styles.action} ${b.className}`}
+            onClick={() => b.onClick()}
+            disabled={b.resting}
+            title={b.resting ? `${b.label} is resting` : undefined}
           >
-            {a.label}
+            {b.label}
           </button>
         ))}
       </div>
 
       <div className={styles.stats}>
-        {STATS.map((s) => (
-          <div key={s.id} className={styles.stat}>
+        {bars.map((s) => (
+          <div key={s.id} className={`${styles.stat} ${s.value < LOW_STAT ? styles.low : ''}`}>
             <span className={styles.statLabel}>{s.label}</span>
             <div
               className={styles.bar}
@@ -125,7 +137,7 @@ export default function PetTab({ bHolding = false }) {
         ))}
       </div>
 
-      <p className={styles.hint}>
+      <p className={`${styles.hint} ${cooldowns.sleep ? styles.hintResting : ''}`}>
         Hold{' '}
         <span className={styles.hintKey}>
           B
