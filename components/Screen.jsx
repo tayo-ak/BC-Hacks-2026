@@ -12,7 +12,7 @@ export const TABS = [
   { id: 'activities', label: 'Activities', Component: ActivitiesTab },
 ];
 
-export default function Screen({ tab, onTabChange }) {
+export default function Screen({ tab, onTabChange, bHolding = false }) {
   const Active = (TABS.find((t) => t.id === tab) ?? TABS[0]).Component;
 
   return (
@@ -35,7 +35,7 @@ export default function Screen({ tab, onTabChange }) {
       </nav>
 
       <div className={styles.content} role="tabpanel">
-        <Active />
+        <Active bHolding={bHolding} />
       </div>
     </div>
   );
