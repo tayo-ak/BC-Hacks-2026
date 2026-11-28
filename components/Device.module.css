@@ -1,0 +1,112 @@
+/* Handheld casing: slightly egg-shaped (rounder at the top) */
+.casing {
+  --shadow: color-mix(in srgb, var(--plum-ink) 22%, transparent);
+  --shadow-soft: color-mix(in srgb, var(--plum-ink) 12%, transparent);
+
+  width: min(420px, 100%);
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 32px) clamp(18px, 5vw, 32px) clamp(22px, 5vw, 30px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(14px, 3.5vw, 20px);
+
+  background: var(--device-body);
+  border: 4px solid var(--plum-ink);
+  border-radius: 48% 48% 42% 42% / 30% 30% 22% 22%;
+  box-shadow:
+    0 18px 40px var(--shadow),
+    0 4px 10px var(--shadow-soft),
+    inset 0 -10px 0 var(--shadow-soft);
+
+  color: var(--plum-ink);
+  font-family: "Silkscreen", monospace;
+}
+
+.logo {
+  margin-top: clamp(6px, 2vw, 14px);
+  font-size: clamp(14px, 3.6vw, 18px);
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  padding-left: 0.3em; /* balance the letter-spacing so it looks centred */
+}
+
+/* Screen: takes any children */
+.screen {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+
+  background: var(--screen);
+  border: 6px solid var(--outline);
+  border-radius: 14px;
+  box-shadow:
+    inset 0 6px 12px var(--shadow),
+    inset 0 -2px 0 var(--shadow-soft);
+  color: var(--plum-ink);
+}
+
+/* Buttons */
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: clamp(14px, 5vw, 26px);
+  margin-top: 4px;
+}
+
+.button {
+  --size: clamp(52px, 15vw, 68px);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  border: 4px solid var(--plum-ink);
+  box-shadow: 0 6px 0 var(--plum-ink);
+
+  font-family: "Silkscreen", monospace;
+  font-size: clamp(16px, 4.5vw, 22px);
+  font-weight: 700;
+  color: var(--plum-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease, box-shadow 80ms ease;
+}
+
+.button:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--plum-ink);
+}
+
+.button:focus-visible {
+  outline: 3px dashed var(--plum-ink);
+  outline-offset: 6px;
+}
+
+.a {
+  background: var(--button-a);
+}
+
+.b {
+  background: var(--button-b);
+}
+
+.c {
+  background: var(--button-c);
+}
+
+/* Speaker grille: a row of small slots */
+.speaker {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.speaker span {
+  width: 18px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--plum-ink);
+  opacity: 0.55;
+}
