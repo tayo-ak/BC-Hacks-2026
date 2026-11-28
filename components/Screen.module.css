@@ -1,0 +1,67 @@
+/* Fills the 4:3 screen exactly and never scrolls.
+   It's a size container, so children can scale with cqw units. */
+.screen {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  color: var(--plum-ink);
+  font-family: "Silkscreen", monospace;
+}
+
+.header {
+  padding: 1.6cqw 3cqw;
+  font-size: 5cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.15em;
+  border-bottom: 3px solid var(--outline);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 3px solid var(--outline);
+}
+
+.tab {
+  padding: 1.4cqw 0;
+  border: 0;
+  border-radius: 0;
+  border-right: 3px solid var(--outline);
+  background: transparent;
+  color: var(--plum-ink);
+  font-family: inherit;
+  font-size: 3.6cqw;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab:last-child {
+  border-right: 0;
+}
+
+.tab:hover:not(.active) {
+  background: color-mix(in srgb, var(--plum-ink) 10%, transparent);
+}
+
+.tab:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: -6px;
+}
+
+/* Active tab: inverted LCD pixels */
+.active {
+  background: var(--outline);
+  color: var(--screen);
+  font-weight: 700;
+}
+
+.content {
+  min-height: 0;
+  overflow: hidden;
+}

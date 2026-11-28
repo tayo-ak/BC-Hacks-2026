@@ -6,8 +6,3 @@
   justify-content: center;
   padding: 24px 16px;
 }
-
-.placeholder {
-  font-size: clamp(36px, 10vw, 56px);
-  letter-spacing: 0.1em;
-}
