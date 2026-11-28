@@ -1,0 +1,99 @@
+/* Fills the 4:3 screen exactly and never scrolls.
+   It's a size container, so children can scale with cqw units. */
+.screen {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+  color: var(--plum-ink);
+  font-family: "Silkscreen", monospace;
+}
+
+/* Tabs across the top (no name header), like the design reference */
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-bottom: 3px solid var(--outline);
+}
+
+.tab {
+  min-height: 32px; /* tap target for small fingers */
+  padding: 3cqw 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--plum-ink);
+  font-family: inherit;
+  font-size: 3.6cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.tab:hover:not(.active) {
+  background: color-mix(in srgb, var(--plum-ink) 10%, transparent);
+}
+
+.tab:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: -6px;
+}
+
+/* Active tab: inverted LCD pixels */
+.active {
+  background: var(--outline);
+  color: var(--screen);
+}
+
+.content {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Shown until usePet() says isLoaded */
+.loading {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--plum-ink);
+  font-family: "Silkscreen", monospace;
+}
+
+/* cqw only works on children of the container, hence the inner span */
+.loadingText {
+  font-size: 5cqw;
+  letter-spacing: 0.1em;
+}
+
+.dots {
+  display: inline-block;
+  width: 3ch;
+  text-align: left;
+}
+
+.dots::after {
+  content: '';
+  animation: dots 1.2s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots::after {
+    animation: none;
+    content: '...';
+  }
+}
+
+@keyframes dots {
+  0% { content: ''; }
+  25% { content: '.'; }
+  50% { content: '..'; }
+  75% { content: '...'; }
+}
