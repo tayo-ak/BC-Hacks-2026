@@ -26,9 +26,10 @@ body {
   flex-direction: column;
   color: var(--foreground);
   background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  font-family: "Silkscreen", monospace;
+  -webkit-font-smoothing: none;
+  letter-spacing: 0.05em;
+  line-height: 1.6;
 }
 
 * {
