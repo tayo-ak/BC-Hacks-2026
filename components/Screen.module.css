@@ -5,44 +5,33 @@
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
   overflow: hidden;
   color: var(--plum-ink);
   font-family: "Silkscreen", monospace;
 }
 
-.header {
-  padding: 1.6cqw 3cqw;
-  font-size: 5cqw;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.15em;
-  border-bottom: 3px solid var(--outline);
-}
-
+/* Tabs across the top (no name header), like the design reference */
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 3px solid var(--outline);
 }
 
 .tab {
-  padding: 1.4cqw 0;
+  padding: 2.2cqw 0;
   border: 0;
   border-radius: 0;
-  border-right: 3px solid var(--outline);
   background: transparent;
   color: var(--plum-ink);
   font-family: inherit;
   font-size: 3.6cqw;
+  font-weight: 700;
   line-height: 1.2;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.12em;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-}
-
-.tab:last-child {
-  border-right: 0;
+  touch-action: manipulation;
 }
 
 .tab:hover:not(.active) {
@@ -58,7 +47,6 @@
 .active {
   background: var(--outline);
   color: var(--screen);
-  font-weight: 700;
 }
 
 .content {
