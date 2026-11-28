@@ -11,7 +11,7 @@ import OpenAI from 'openai';
 import { ROLES, isMood, clampStat } from '@/lib/contract';
 import { getActivityById } from '@/lib/activities';
 import { buildSystemPrompt } from '@/lib/prompt';
-import { fallbackReply, soundsWorried } from '@/lib/chatFallback';
+import { fallbackReply, needsGrownUp } from '@/lib/chatFallback';
 
 export const maxDuration = 15; // seconds; the AI call itself gives up after 8
 
@@ -19,6 +19,7 @@ const AI_TIMEOUT_MS = 8000;
 const HISTORY = 10; // only the last 10 messages go to the AI
 const MAX_TEXT = 300; // characters per message
 const MAX_REPLY = 300;
+const MAX_BODY_BYTES = 32_000; // a real request is ~5 KB; anything bigger isn't from our app
 
 // ---------------------------------------------------------------------------
 // Clean up whatever the browser sent. Never trust it.
@@ -71,16 +72,18 @@ function cleanAiAnswer(raw, parentTasks, lastUserText) {
 
   return {
     reply: data.reply.trim().slice(0, MAX_REPLY),
-    emotion: isMood(data.emotion) ? data.emotion : 'happy',
+    // 'talking' is the "waiting for a reply" face, so it's never a valid answer mood.
+    emotion: isMood(data.emotion) && data.emotion !== 'talking' ? data.emotion : 'happy',
     activityId,
     // Safety net: worrying words always light up the Call button, even if the AI forgets.
-    suggestCall: data.suggestCall === true || soundsWorried(lastUserText),
+    suggestCall: data.suggestCall === true || needsGrownUp(lastUserText),
   };
 }
 
 export async function POST(request) {
   let req = { messages: [], pet: { glow: 0, friendship: 0, mood: 'happy' }, parentTasks: [], contactNames: [] };
   try {
+    if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) throw new Error('too big');
     req = cleanRequest(await request.json());
   } catch {
     // Bad or missing JSON: fall through to a friendly reply.
@@ -112,8 +115,9 @@ export async function POST(request) {
     const answer = cleanAiAnswer(completion.choices?.[0]?.message?.content ?? '', req.parentTasks, lastUserText);
     return answer ? Response.json(answer) : fallback();
   } catch (error) {
-    // Log the reason only (never the key or the child's messages).
-    console.error('[api/chat] AI failed, using fallback:', error?.name, error?.status ?? '', error?.message);
+    // Log the reason only: never the key (OpenAI's error message can echo part of it)
+    // and never the child's messages.
+    console.error('[api/chat] AI failed, using fallback:', error?.name, error?.status ?? '', error?.code ?? '');
     return fallback();
   }
 }
