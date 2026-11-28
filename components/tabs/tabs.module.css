@@ -371,16 +371,16 @@
 }
 
 .chip {
-  min-height: 9cqw; /* bigger tap target for small fingers */
-  padding: 1.4cqw 0.6cqw;
+  padding: 1cqw 0.6cqw;
+  white-space: nowrap; /* always one line */
   border: 3px solid var(--outline);
   border-radius: 999px;
   background: var(--butter);
   box-shadow: 0 0.6cqw 0 var(--outline);
   color: var(--plum-ink);
   font-family: inherit;
-  font-size: 3cqw;
-  line-height: 1.15;
+  font-size: max(11px, 3.4cqw);
+  line-height: 1.2;
   letter-spacing: 0;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
