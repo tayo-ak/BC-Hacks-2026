@@ -1,0 +1,119 @@
+// app/api/chat/route.js — POST /api/chat (see "The chat API" in lib/contract.js)
+//
+//   sends:    { messages, pet, parentTasks, contactNames }
+//   receives: { reply, emotion, activityId, suggestCall }
+//
+// Never fails from the UI's point of view: no key, an AI error, a timeout or a
+// bad request all get a friendly pre-written reply (lib/chatFallback.js).
+// The OpenAI key stays on the server (process.env), never sent to the browser.
+
+import OpenAI from 'openai';
+import { ROLES, isMood, clampStat } from '@/lib/contract';
+import { getActivityById } from '@/lib/activities';
+import { buildSystemPrompt } from '@/lib/prompt';
+import { fallbackReply, soundsWorried } from '@/lib/chatFallback';
+
+export const maxDuration = 15; // seconds; the AI call itself gives up after 8
+
+const AI_TIMEOUT_MS = 8000;
+const HISTORY = 10; // only the last 10 messages go to the AI
+const MAX_TEXT = 300; // characters per message
+const MAX_REPLY = 300;
+
+// ---------------------------------------------------------------------------
+// Clean up whatever the browser sent. Never trust it.
+// ---------------------------------------------------------------------------
+function cleanRequest(body) {
+  const b = body && typeof body === 'object' ? body : {};
+
+  const messages = (Array.isArray(b.messages) ? b.messages : [])
+    .filter((m) => m && ROLES.includes(m.role) && typeof m.text === 'string' && m.text.trim())
+    .slice(-HISTORY)
+    .map((m) => ({ role: m.role, text: m.text.trim().slice(0, MAX_TEXT) }));
+
+  const p = b.pet && typeof b.pet === 'object' ? b.pet : {};
+  const pet = {
+    glow: clampStat(Number(p.glow) || 0),
+    friendship: clampStat(Number(p.friendship) || 0),
+    mood: isMood(p.mood) ? p.mood : 'happy',
+  };
+
+  const parentTasks = (Array.isArray(b.parentTasks) ? b.parentTasks : [])
+    .filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string')
+    .slice(0, 10)
+    .map((t) => ({ id: t.id.slice(0, 60), title: t.title.slice(0, 40) }));
+
+  const contactNames = (Array.isArray(b.contactNames) ? b.contactNames : [])
+    .filter((n) => typeof n === 'string' && n.trim())
+    .slice(0, 4)
+    .map((n) => n.trim().slice(0, 20));
+
+  return { messages, pet, parentTasks, contactNames };
+}
+
+// ---------------------------------------------------------------------------
+// Make sure the AI's answer matches the contract; fix anything invalid.
+// Returns null if there's no usable reply at all.
+// ---------------------------------------------------------------------------
+function cleanAiAnswer(raw, parentTasks, lastUserText) {
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data.reply !== 'string' || !data.reply.trim()) return null;
+
+  const activityId =
+    typeof data.activityId === 'string' && getActivityById(data.activityId, parentTasks)
+      ? data.activityId
+      : null;
+
+  return {
+    reply: data.reply.trim().slice(0, MAX_REPLY),
+    emotion: isMood(data.emotion) ? data.emotion : 'happy',
+    activityId,
+    // Safety net: worrying words always light up the Call button, even if the AI forgets.
+    suggestCall: data.suggestCall === true || soundsWorried(lastUserText),
+  };
+}
+
+export async function POST(request) {
+  let req = { messages: [], pet: { glow: 0, friendship: 0, mood: 'happy' }, parentTasks: [], contactNames: [] };
+  try {
+    req = cleanRequest(await request.json());
+  } catch {
+    // Bad or missing JSON: fall through to a friendly reply.
+  }
+
+  const lastUserText = [...req.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
+  const fallback = () => Response.json(fallbackReply(lastUserText, { contactNames: req.contactNames }));
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey || req.messages.length === 0) return fallback();
+
+  try {
+    const client = new OpenAI({ apiKey, timeout: AI_TIMEOUT_MS, maxRetries: 0 });
+
+    const completion = await client.chat.completions.create({
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      response_format: { type: 'json_object' },
+      max_completion_tokens: 200,
+      temperature: 0.7,
+      messages: [
+        { role: 'system', content: buildSystemPrompt(req) },
+        ...req.messages.map((m) => ({
+          role: m.role === 'pet' ? 'assistant' : 'user',
+          content: m.text,
+        })),
+      ],
+    });
+
+    const answer = cleanAiAnswer(completion.choices?.[0]?.message?.content ?? '', req.parentTasks, lastUserText);
+    return answer ? Response.json(answer) : fallback();
+  } catch (error) {
+    // Log the reason only (never the key or the child's messages).
+    console.error('[api/chat] AI failed, using fallback:', error?.name, error?.status ?? '', error?.message);
+    return fallback();
+  }
+}
