@@ -371,8 +371,12 @@
 }
 
 .chip {
+  min-height: max(28px, 8.5cqw); /* tap target for small fingers */
+  min-width: 0; /* a long label can't widen the grid column */
   padding: 1cqw 0.6cqw;
   white-space: nowrap; /* always one line */
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: 3px solid var(--outline);
   border-radius: 999px;
   background: var(--butter);

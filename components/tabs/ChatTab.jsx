@@ -7,7 +7,7 @@ import styles from './tabs.module.css';
 const STARTERS = [
   { label: '😂 Joke', text: 'Tell me a joke' },
   { label: '🥱 Bored', text: "I'm bored" },
-  { label: '👋 Hi!', text: 'How are you?' },
+  { label: '👋 Hi!', text: 'Hi! How are you?' }, // starts with the label so it matches what was tapped
 ];
 const STICK_PX = 40; // "at the bottom" if within this many px of it
 
