@@ -107,14 +107,18 @@
   stroke-linejoin: round;
 }
 
-.button:active:not(:disabled) {
+.button:active:not([aria-disabled='true']) {
   transform: translateY(5px);
   box-shadow: 0 1px 0 var(--plum-ink);
 }
 
-/* Resting (cooldown / loading): greyed out, can't be pressed */
-.button:disabled {
+/* Resting (cooldown / loading): greyed out, can't be pressed; its label dims too */
+.button[aria-disabled='true'],
+.button[aria-disabled='true'] + .buttonLabel {
   opacity: 0.45;
+}
+
+.button[aria-disabled='true'] {
   cursor: not-allowed;
 }
 

@@ -19,7 +19,8 @@
 }
 
 .tab {
-  padding: 2.2cqw 0;
+  min-height: 32px; /* tap target for small fingers */
+  padding: 3cqw 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -81,6 +82,13 @@
 .dots::after {
   content: '';
   animation: dots 1.2s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots::after {
+    animation: none;
+    content: '...';
+  }
 }
 
 @keyframes dots {

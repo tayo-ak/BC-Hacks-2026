@@ -40,7 +40,22 @@ export default function ChatTab({
 }) {
   const [holding, setHolding] = useState(false); // talk button is held down (for display)
   const holdingRef = useRef(false); // same, but always current (pointerup + lostpointercapture both fire)
+  const pointerRef = useRef(null); // the finger/mouse that started the hold
+  const onTalkEndRef = useRef(onTalkEnd);
   const isListening = listening || holding;
+
+  useEffect(() => {
+    onTalkEndRef.current = onTalkEnd;
+  }, [onTalkEnd]);
+
+  // Leaving the Chat tab (or the screen unmounting) mid-hold still ends the hold,
+  // so the microphone never stays on.
+  useEffect(
+    () => () => {
+      if (holdingRef.current) onTalkEndRef.current?.();
+    },
+    [],
+  );
 
   const startTalk = () => {
     if (holdingRef.current || isThinking) return;
@@ -51,8 +66,13 @@ export default function ChatTab({
   const endTalk = () => {
     if (!holdingRef.current) return;
     holdingRef.current = false;
+    pointerRef.current = null;
     setHolding(false);
     onTalkEnd?.();
+  };
+  // Pointer events only count for the pointer that started the hold.
+  const endTalkFor = (e) => {
+    if (pointerRef.current === null || e.pointerId === pointerRef.current) endTalk();
   };
 
   const scrollRef = useRef(null); // the scrolling box
@@ -167,12 +187,15 @@ export default function ChatTab({
           aria-pressed={isListening}
           aria-disabled={isThinking}
           onPointerDown={(e) => {
+            if (e.button !== 0 || holdingRef.current) return; // left click / one finger only
+            pointerRef.current = e.pointerId;
             e.currentTarget.setPointerCapture?.(e.pointerId); // keep the hold if the finger slides a bit
             startTalk();
           }}
-          onPointerUp={endTalk}
-          onPointerCancel={endTalk}
-          onLostPointerCapture={endTalk}
+          onPointerUp={endTalkFor}
+          onPointerCancel={endTalkFor}
+          onLostPointerCapture={endTalkFor}
+          onBlur={endTalk}
           onKeyDown={(e) => {
             if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
               e.preventDefault();

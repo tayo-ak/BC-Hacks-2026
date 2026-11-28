@@ -125,10 +125,11 @@
 .callRow {
   display: flex;
   justify-content: center;
-  min-height: 9cqw; /* keeps the layout steady if no parent is set up */
+  min-height: max(32px, 9cqw); /* keeps the layout steady if no parent is set up */
 }
 
 .call {
+  min-height: max(32px, 9cqw); /* tap target: this is the safety button */
   display: inline-flex;
   align-items: center;
   gap: 1.8cqw;

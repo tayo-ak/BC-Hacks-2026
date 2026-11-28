@@ -56,8 +56,11 @@ export default function Device({ children, onFeed, onNap, onPlay, resting = {} }
             <button
               type="button"
               className={`${styles.button} ${className}`}
-              onClick={() => onClick?.()}
-              disabled={Boolean(resting[id])}
+              // aria-disabled (not disabled) so keyboard focus isn't dropped when a cooldown starts
+              aria-disabled={Boolean(resting[id])}
+              onClick={() => {
+                if (!resting[id]) onClick?.();
+              }}
               aria-label={label}
             >
               <Icon />

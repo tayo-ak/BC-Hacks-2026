@@ -88,7 +88,7 @@ export default function PetTab({ pet, contacts = [], suggestCall = false }) {
   const sprite = useSprite(pet.mood);
 
   // The device is connected to one parent: the first contact.
-  const parent = contacts[0];
+  const parent = contacts?.[0];
 
   const bars = [
     { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--peach)' },
