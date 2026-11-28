@@ -1,17 +1,32 @@
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+  /* Palette */
+  --butter: #ffe9a8;
+  --cotton-candy: #ffc2d9;
+  --mint: #b8ebdd;
+  --lavender: #cfc6f5;
+  --peach: #ffd3b6;
+  --sage-lcd: #d9e8a6;
+  --plum-ink: #4a4570;
+  --soft-alert: #ff8a8a; /* big/bold text and small accents only, never small body text */
+  --cream: #fff8ec;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  /* Roles */
+  --page-bg: var(--cream);
+  --device-body: var(--butter);
+  --screen: var(--sage-lcd);
+  --text: var(--plum-ink);
+  --outline: var(--plum-ink);
+  --button-a: var(--cotton-candy);
+  --button-b: var(--mint);
+  --button-c: var(--soft-alert);
+  --pet-bubble: var(--lavender);
+  --kid-bubble: var(--mint);
+  --reward: var(--peach);
 }
 
 html {
   height: 100%;
+  color-scheme: light;
 }
 
 html,
@@ -24,8 +39,8 @@ body {
   min-height: 100%;
   display: flex;
   flex-direction: column;
-  color: var(--foreground);
-  background: var(--background);
+  color: var(--text);
+  background: var(--page-bg);
   font-family: "Silkscreen", monospace;
   -webkit-font-smoothing: none;
   letter-spacing: 0.05em;
@@ -43,8 +58,15 @@ a {
   text-decoration: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-  }
+/* Shared device look (from the design reference) */
+.device {
+  background: var(--device-body);
+  border-radius: 40px;
+  padding: 24px;
+}
+
+.screen {
+  background: var(--screen);
+  border: 4px solid var(--outline);
+  border-radius: 12px;
 }
