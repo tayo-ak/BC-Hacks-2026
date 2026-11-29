@@ -63,7 +63,7 @@
 }
 
 .title {
-  font-size: 4cqw;
+  font-size: max(11px, 4cqw);
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -71,7 +71,7 @@
 
 .blurb,
 .best {
-  font-size: 3cqw;
+  font-size: max(10px, 3cqw); /* never tiny on a small phone */
   letter-spacing: 0.04em;
   line-height: 1.3;
 }
@@ -81,7 +81,7 @@
 }
 
 .note {
-  font-size: 3.4cqw;
+  font-size: max(11px, 3.4cqw);
   letter-spacing: 0.05em;
   opacity: 0.85;
 }

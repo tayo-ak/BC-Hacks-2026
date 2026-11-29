@@ -203,3 +203,16 @@
   outline: 3px dashed var(--outline);
   outline-offset: 2px;
 }
+
+/* Start / Play again and "← Games" on one row, so the screen fits small phones */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5cqw;
+}
+
+.actions .start {
+  min-width: 0;
+}

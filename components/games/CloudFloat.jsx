@@ -35,6 +35,7 @@ const HIT_RADIUS = PET_RADIUS - 2; // a little forgiving: a graze on the outline
 const BOUNCE = 1.2; // speed after bouncing off the top or bottom edge
 const FRAME_MS = 1000 / 60;
 const CRASH_PAUSE_MS = 800; // show the dizzy face for a moment before "BONK!"
+export const RESTART_GUARD_MS = 600; // "Play again" ignores presses this soon after a round ends
 
 // The clock, read only from the game loop and taps (never while rendering).
 const clock = () => Date.now();
@@ -106,17 +107,43 @@ function readColors(el) {
   return { sky: v('--screen'), cloud: v('--cream'), ink: v('--plum-ink'), pet: v('--cotton-candy'), star: v('--butter') };
 }
 
-function draw(ctx, w, now, col) {
+// Rounded box where the browser supports it (roundRect is missing before Safari 16).
+function box(ctx, x, y, width, height) {
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, width, height, 12);
+  else ctx.rect(x, y, width, height);
+}
+
+/**
+ * Draw at the screen's real resolution: the backing store matches the canvas's CSS
+ * size × devicePixelRatio, and the 400×300 world is scaled onto it (crisp on phones
+ * and laptops). Returns CSS pixels per world unit.
+ */
+function fitCanvas(canvas, ctx) {
+  const dpr = window.devicePixelRatio || 1;
+  const cssWidth = canvas.clientWidth || WIDTH;
+  const pxWidth = Math.max(1, Math.round(cssWidth * dpr));
+  const pxHeight = Math.max(1, Math.round((cssWidth * dpr * HEIGHT) / WIDTH));
+  if (canvas.width !== pxWidth || canvas.height !== pxHeight) {
+    canvas.width = pxWidth;
+    canvas.height = pxHeight;
+  }
+  const scale = pxWidth / WIDTH;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  return cssWidth / WIDTH;
+}
+
+function draw(ctx, w, col, cssScale) {
   ctx.fillStyle = col.sky;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
-  ctx.lineWidth = 2;
+  // Outlines stay at least 1.5 CSS px thick, however small the screen.
+  ctx.lineWidth = Math.max(2, 1.5 / cssScale);
   ctx.strokeStyle = col.ink;
   for (const c of w.clouds) {
     ctx.fillStyle = col.cloud;
     ctx.beginPath();
-    ctx.roundRect(c.x, -12, CLOUD_WIDTH, c.gapTop + 12, 12);
-    ctx.roundRect(c.x, c.gapTop + GAP, CLOUD_WIDTH, HEIGHT - c.gapTop - GAP + 12, 12);
+    box(ctx, c.x, -12, CLOUD_WIDTH, c.gapTop + 12);
+    box(ctx, c.x, c.gapTop + GAP, CLOUD_WIDTH, HEIGHT - c.gapTop - GAP + 12);
     ctx.fill();
     ctx.stroke();
     if (!c.passed) {
@@ -166,7 +193,7 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
   const [bonked, setBonked] = useState(false); // the last round ended by touching a cloud
 
   const world = useRef(newWorld());
-  const startAt = useRef(0);
+  const doneAt = useRef(0); // when the last round ended (guards against an accidental restart)
   const canvasRef = useRef(null);
   const againRef = useRef(null);
   const props = useRef({ onFinish, best, random });
@@ -190,32 +217,34 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
     const colors = canvas ? readColors(canvas) : null;
     let frame = 0;
     let last = clock();
+    let played = 0; // ms actually played: a hidden tab (no frames) doesn't use up the round
     let shownStars = 0;
     let shownSeconds = ROUND_MS / 1000;
     let crashedAt = 0;
 
     const tick = () => {
       const now = clock();
-      const k = Math.min(3, (now - last) / FRAME_MS); // cap: a slow frame never teleports
+      const dt = Math.min(3 * FRAME_MS, now - last); // cap: a slow frame never teleports
       last = now;
+      played += dt;
       const w = world.current;
-      step(w, now, k, props.current.random);
-      if (ctx) draw(ctx, w, now, colors);
+      step(w, now, dt / FRAME_MS, props.current.random);
+      if (ctx) draw(ctx, w, colors, fitCanvas(canvas, ctx));
 
       if (w.stars !== shownStars) {
         shownStars = w.stars;
         setStars(w.stars);
       }
-      const elapsed = now - startAt.current;
-      const seconds = Math.max(0, Math.ceil((ROUND_MS - elapsed) / 1000));
+      const seconds = Math.max(0, Math.ceil((ROUND_MS - played) / 1000));
       if (seconds !== shownSeconds) {
         shownSeconds = seconds;
         setTimeLeft(seconds);
       }
 
       // The round ends on a crash (after a short pause to see the dizzy face) or at 30 s.
-      if (w.crashed && !crashedAt) crashedAt = now;
-      if ((crashedAt && now - crashedAt >= CRASH_PAUSE_MS) || (!w.crashed && elapsed >= ROUND_MS)) {
+      if (w.crashed && !crashedAt) crashedAt = played;
+      if ((crashedAt && played - crashedAt >= CRASH_PAUSE_MS) || (!w.crashed && played >= ROUND_MS)) {
+        doneAt.current = now;
         setBonked(w.crashed);
         setPhase('done');
         setNewBest(w.stars > props.current.best);
@@ -231,8 +260,9 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
 
   const start = () => {
     if (!canPlay || phase === 'playing') return;
+    // A tap or key press still going from the last round must not skip the result screen.
+    if (clock() - doneAt.current < RESTART_GUARD_MS) return;
     world.current = newWorld();
-    startAt.current = clock();
     setStars(0);
     setNewBest(false);
     setTimeLeft(ROUND_MS / 1000);
@@ -243,19 +273,21 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
     if (phase === 'playing' && !world.current.crashed) world.current.vy = FLAP;
   };
 
-  const startButton = (label, ref) => (
+  // Start / Play again and "← Games" side by side (fits small phones), the note below.
+  const buttons = (label, ref) => (
     <>
-      <button ref={ref} type="button" className={shared.start} aria-disabled={!canPlay} onClick={start}>
-        {label}
-      </button>
+      <div className={shared.actions}>
+        <button ref={ref} type="button" className={shared.start} aria-disabled={!canPlay} onClick={start}>
+          {label}
+        </button>
+        {onBack && (
+          <button type="button" className={shared.back} onClick={onBack}>
+            ← Games
+          </button>
+        )}
+      </div>
       {note && <p className={shared.note}>{note}</p>}
     </>
-  );
-
-  const backButton = onBack && (
-    <button type="button" className={shared.back} onClick={onBack}>
-      ← Games
-    </button>
   );
 
   if (phase === 'playing') {
@@ -282,7 +314,7 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'Enter') {
                 e.preventDefault();
-                flap();
+                if (!e.repeat) flap(); // holding the key down doesn't keep flapping
               }
             }}
           />
@@ -305,10 +337,7 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
           </p>
           {newBest ? <p className={shared.best}>NEW BEST! ✨</p> : <p className={shared.small}>Best: {best}</p>}
         </div>
-        <div className={shared.group}>
-          {startButton('Play again', againRef)}
-          {backButton}
-        </div>
+        <div className={shared.group}>{buttons('Play again', againRef)}</div>
       </div>
     );
   }
@@ -316,10 +345,9 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
   return (
     <div className={`${shared.game} ${shared.panel}`}>
       <p className={shared.title}>☁️ CLOUD FLOAT</p>
-      <p className={shared.small}>Tap to float through the gaps. Don&apos;t touch the clouds!</p>
+      <p className={shared.small}>Float through the gaps. Don&apos;t touch the clouds!</p>
       <p className={shared.small}>Best: {best}</p>
-      {startButton('Start')}
-      {backButton}
+      {buttons('Start')}
     </div>
   );
 }

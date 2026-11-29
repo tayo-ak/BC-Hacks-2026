@@ -18,7 +18,6 @@
   border: 3px solid var(--outline);
   border-radius: 1.5cqw;
   background: var(--screen);
-  image-rendering: pixelated;
   touch-action: none; /* taps float Lumo instead of scrolling or zooming */
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

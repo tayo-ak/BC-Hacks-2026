@@ -137,19 +137,21 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
     lightTimer.current = setTimeout(() => showLight(cell), GAP_AFTER_HIT_MS);
   };
 
-  const startButton = (label, ref) => (
+  // Start / Play again and "← Games" side by side (fits small phones), the note below.
+  const buttons = (label, ref) => (
     <>
-      <button ref={ref} type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
-        {label}
-      </button>
+      <div className={styles.actions}>
+        <button ref={ref} type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
+          {label}
+        </button>
+        {onBack && (
+          <button type="button" className={styles.back} onClick={onBack}>
+            ← Games
+          </button>
+        )}
+      </div>
       {note && <p className={styles.note}>{note}</p>}
     </>
-  );
-
-  const backButton = onBack && (
-    <button type="button" className={styles.back} onClick={onBack}>
-      ← Games
-    </button>
   );
 
   if (phase === 'playing') {
@@ -192,10 +194,7 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
           <p className={styles.big}>You caught {score} {score === 1 ? 'light' : 'lights'}!</p>
           {newBest ? <p className={styles.best}>NEW BEST! ✨</p> : <p className={styles.small}>Best: {best}</p>}
         </div>
-        <div className={styles.group}>
-          {startButton('Play again', againRef)}
-          {backButton}
-        </div>
+        <div className={styles.group}>{buttons('Play again', againRef)}</div>
       </div>
     );
   }
@@ -205,8 +204,7 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
       <p className={styles.title}>✨ CATCH THE GLOW</p>
       <p className={styles.small}>Tap the light before it fades!</p>
       <p className={styles.small}>Best: {best}</p>
-      {startButton('Start')}
-      {backButton}
+      {buttons('Start')}
     </div>
   );
 }

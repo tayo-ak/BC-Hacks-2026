@@ -6,7 +6,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import GamesTab, { BEST_KEY, bestKey } from '@/components/tabs/GamesTab';
 import { ROUND_MS } from '@/components/games/CatchTheGlow';
-import { ROUND_MS as FLOAT_ROUND_MS } from '@/components/games/CloudFloat';
+import { ROUND_MS as FLOAT_ROUND_MS, RESTART_GUARD_MS } from '@/components/games/CloudFloat';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -125,12 +125,59 @@ describe('Cloud Float', () => {
     fireEvent.keyDown(game, { key: ' ' });
     expect(screen.getByText('30s')).toBeTruthy();
 
-    // Nobody taps after that, so Lumo bonks into a cloud well before 30 s.
+    // Nobody taps after that, so Lumo sinks into a cloud's bottom wall: BONK.
     await advance(FLOAT_ROUND_MS + 300);
-    expect(screen.getByText(/BONK!|TIME'S UP!/)).toBeTruthy();
+    expect(screen.getByText(/BONK!/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
     expect(actions.completeActivity).toHaveBeenCalledTimes(1);
     expect(actions.completeActivity).toHaveBeenCalledWith('cloud-float');
+  });
+
+  it('ArrowUp and Enter float too; a held-down key (auto-repeat) is ignored', () => {
+    renderTab();
+    open('cloud float');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    const game = screen.getByLabelText(/cloud float: tap/i);
+    for (const key of ['ArrowUp', 'Enter', ' ']) {
+      // preventDefault is called (the page doesn't scroll), for normal and repeated presses
+      expect(fireEvent.keyDown(game, { key })).toBe(false);
+      expect(fireEvent.keyDown(game, { key, repeat: true })).toBe(false);
+    }
+    expect(fireEvent.keyDown(game, { key: 'a' })).toBe(true); // other keys left alone
+  });
+
+  it('"Play again" ignores a press straight after the round ends (no accidental skip)', async () => {
+    const { actions } = renderTab();
+    open('cloud float');
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    // Step forward until the result screen appears…
+    for (let i = 0; i < 400 && !screen.queryByText(/BONK!/); i++) await advance(50);
+    expect(screen.getByText(/BONK!/)).toBeTruthy();
+
+    // …then press Play again right away (like a child still mashing Space): ignored.
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    expect(screen.getByText(/BONK!/)).toBeTruthy();
+    expect(screen.queryByLabelText(/cloud float: tap/i)).toBeNull();
+
+    // A moment later it works.
+    await advance(RESTART_GUARD_MS + 100);
+    fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+    expect(screen.getByLabelText(/cloud float: tap/i)).toBeTruthy(); // a new round started
+    expect(actions.completeActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps its own best score (Catch the Glow\'s is untouched)', async () => {
+    window.localStorage.setItem(BEST_KEY, '7');
+    window.localStorage.setItem(bestKey('cloud-float'), '2');
+    renderTab();
+    expect(screen.getByRole('button', { name: /catch the glow.*best: 7/i })).toBeTruthy();
+    open('cloud float');
+    expect(screen.getByText('Best: 2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await advance(FLOAT_ROUND_MS + 300); // bonks with 0 stars: not a new best
+    expect(screen.getByText('Best: 2')).toBeTruthy();
+    expect(window.localStorage.getItem(bestKey('cloud-float'))).toBe('2');
+    expect(window.localStorage.getItem(BEST_KEY)).toBe('7');
   });
 
   it('shares the daily rounds: at 0 rounds Start is disabled and nothing happens', async () => {
