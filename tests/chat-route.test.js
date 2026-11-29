@@ -279,9 +279,9 @@ describe('fallback without calling OpenAI', () => {
 
 describe("checking the AI's answer", () => {
   it('passes a valid answer through and uses a small model + safe options', async () => {
-    aiReturns({ reply: 'Want to float with me?', emotion: 'excited', activityId: 'cloud-float', suggestCall: false });
+    aiReturns({ reply: 'Want to catch the glow with me?', emotion: 'excited', activityId: 'catch-the-glow', suggestCall: false });
     const data = await chat({ messages: [user("I'm bored")] });
-    expect(data).toEqual({ reply: 'Want to float with me?', emotion: 'excited', activityId: 'cloud-float', suggestCall: false });
+    expect(data).toEqual({ reply: 'Want to catch the glow with me?', emotion: 'excited', activityId: 'catch-the-glow', suggestCall: false });
 
     const call = sentToAi();
     expect(call.model).toBe('gpt-4o-mini');
@@ -341,8 +341,11 @@ describe("checking the AI's answer", () => {
     aiReturns({ ...validAi, activityId: 42 });
     expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBeNull();
 
-    aiReturns({ ...validAi, activityId: 'cloud-float' });
-    expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('cloud-float');
+    aiReturns({ ...validAi, activityId: 'catch-the-glow' });
+    expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('catch-the-glow');
+
+    aiReturns({ ...validAi, activityId: 'cloud-float' }); // hidden game (#31) isn't accepted
+    expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBeNull();
 
     aiReturns({ ...validAi, activityId: 'parent-7' });
     expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('parent-7');
