@@ -532,6 +532,23 @@ describe('Glow (currency)', () => {
     expect(start()).toBe(false);
   });
 
+  it('another tab saving mid-round (e.g. /parent) doesn\'t cancel the paid round\'s reward', () => {
+    const { result } = setup();
+    act(() => {
+      result.current.actions.startGameRound();
+    });
+    const friendship = result.current.pet.friendship;
+    act(() => {
+      // the other tab's copy never has an open round (rounds belong to the tab playing them)
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved(), roundOpen: false }));
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+    });
+    act(() => {
+      result.current.actions.completeActivity('catch-the-glow');
+    });
+    expect(result.current.pet.friendship).toBeGreaterThan(friendship);
+  });
+
   it('a new day brings the free chats and rounds back (Glow is kept)', async () => {
     seed({ chatsUsed: GLOW.freeChatsPerDay, gameRoundsUsed: 3, glow: 12 });
     const { result } = setup();

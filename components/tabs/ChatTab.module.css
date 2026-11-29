@@ -133,7 +133,7 @@
 /* "18 free chats left": small, under the messages */
 .allowance {
   margin: 0 3cqw;
-  font-size: max(11px, 3cqw);
+  font-size: max(12px, 3cqw);
   letter-spacing: 0.05em;
   text-align: center;
   opacity: 0.8;

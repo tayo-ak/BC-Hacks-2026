@@ -28,6 +28,7 @@ export default function ChatTab({
   actions,
   freeChatsLeftToday = GLOW.freeChatsPerDay,
   glow = 0,
+  contacts = [],
   onTabChange,
   listening = false,
   onTalkStart,
@@ -40,6 +41,7 @@ export default function ChatTab({
     else if (result?.sent) setOutOfGlow(false);
     return result;
   };
+  const showOutOfGlow = outOfGlow && freeChatsLeftToday === 0 && glow < GLOW.chatCost;
   const talk = useHoldToTalk({ isThinking, onSend: send, onTalkStart, onTalkEnd, forceListening: listening });
 
   // Screen readers: announce only the newest pet reply (not the whole list).
@@ -64,8 +66,9 @@ export default function ChatTab({
         {talk.isListening ? '' : talk.note}
       </div>
 
-      {outOfGlow ? (
-        <OutOfGlow onTabChange={onTabChange} />
+      {/* Shown after a message couldn't be sent, until Glow or free chats are back */}
+      {showOutOfGlow ? (
+        <OutOfGlow onTabChange={onTabChange} callContact={contacts?.[0]} />
       ) : (
         <p className={styles.allowance}>
           {freeChatsLeftToday > 0
@@ -74,7 +77,9 @@ export default function ChatTab({
         </p>
       )}
 
-      <StarterChips disabled={isThinking} onSend={send} />
+      {/* Out of Glow: the chips (never worried messages) would only be refused, so they make
+          room for the message. Hold to talk stays: a worried message is always free. */}
+      {!showOutOfGlow && <StarterChips disabled={isThinking} onSend={send} />}
       <TalkButton listening={talk.isListening} disabled={isThinking} buttonProps={talk.buttonProps} />
     </div>
   );

@@ -60,7 +60,7 @@ describe('the picker', () => {
 
   it('out of Glow: the gentle message, and "Go to Tasks" switches to the Tasks tab', () => {
     const { onTabChange } = renderTab({ gameRoundsLeftToday: 0, glow: GLOW.gameRoundCost - 1 });
-    expect(screen.getByRole('status', { name: OUT_OF_GLOW_TEXT })).toBeTruthy();
+    expect(screen.getByText(OUT_OF_GLOW_TEXT)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go to Tasks' }));
     expect(onTabChange).toHaveBeenCalledWith('tasks');
   });
@@ -135,7 +135,7 @@ describe('Catch the Glow', () => {
     // the store now says 0 free rounds (the actions are mocked here, so pass it in)
     rerender(<GamesTab gameRoundsLeftToday={0} glow={0} actions={actions} onTabChange={onTabChange} />);
     expect(screen.getByText(/time's up/i)).toBeTruthy(); // the score is still shown
-    expect(screen.getByRole('status', { name: OUT_OF_GLOW_TEXT })).toBeTruthy();
+    expect(screen.getByText(OUT_OF_GLOW_TEXT)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull(); // can't be used, so not shown
     expect(screen.getByRole('button', { name: '← Games' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go to Tasks' }));

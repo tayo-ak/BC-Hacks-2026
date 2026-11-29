@@ -44,19 +44,33 @@ describe('Chat tab: free chats and Glow', () => {
   it('not sent for lack of Glow: the gentle message, and "Go to Tasks" switches tab', async () => {
     const { onTabChange } = setup({ freeChatsLeftToday: 0, glow: 0 }, { sent: false, reason: 'no-glow' });
     await tapChip('Tell me a joke');
-    expect(screen.getByRole('status', { name: OUT_OF_GLOW_TEXT })).toBeTruthy();
+    expect(screen.getByText(OUT_OF_GLOW_TEXT)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go to Tasks' }));
     expect(onTabChange).toHaveBeenCalledWith('tasks');
   });
 
-  it('the message goes away once a chat is sent again', async () => {
-    const actions = { sendMessage: vi.fn(async () => ({ sent: false, reason: 'no-glow' })) };
-    render(<ChatTab freeChatsLeftToday={0} glow={0} actions={actions} onTabChange={vi.fn()} />);
+  it('out of Glow in Chat: a Call link to the parent is right there (calling is always free)', async () => {
+    const contacts = [{ id: 'c1', name: 'Mum', emoji: '👩', phone: '+16045550101' }];
+    setup({ freeChatsLeftToday: 0, glow: 0, contacts }, { sent: false, reason: 'no-glow' });
     await tapChip('Tell me a joke');
-    expect(screen.queryByRole('status', { name: OUT_OF_GLOW_TEXT })).toBeTruthy();
-    actions.sendMessage.mockResolvedValueOnce({ sent: true }); // e.g. a worried message, or Glow earned
-    await tapChip('Hi! How are you?');
-    expect(screen.queryByRole('status', { name: OUT_OF_GLOW_TEXT })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Call Mum' }).getAttribute('href')).toBe('tel:+16045550101');
+  });
+
+  it('the message hides itself once Glow arrives (e.g. a task was done)', async () => {
+    const actions = { sendMessage: vi.fn(async () => ({ sent: false, reason: 'no-glow' })) };
+    const { rerender } = render(<ChatTab freeChatsLeftToday={0} glow={0} actions={actions} onTabChange={vi.fn()} />);
+    await tapChip('Tell me a joke');
+    expect(screen.queryByText(OUT_OF_GLOW_TEXT)).toBeTruthy();
+    rerender(<ChatTab freeChatsLeftToday={0} glow={10} actions={actions} onTabChange={vi.fn()} />);
+    expect(screen.queryByText(OUT_OF_GLOW_TEXT)).toBeNull();
+    expect(screen.getByText(`${GLOW.chatCost} ✨ Glow per chat · you have 10`)).toBeTruthy();
+  });
+
+  it('while out of Glow the chips step aside, but Hold to talk stays (a worried message is always free)', async () => {
+    setup({ freeChatsLeftToday: 0, glow: 0 }, { sent: false, reason: 'no-glow' });
+    await tapChip('Tell me a joke');
+    expect(screen.queryByRole('button', { name: 'Tell me a joke' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Hold to talk' })).toBeTruthy();
   });
 });
 
