@@ -8,8 +8,8 @@ import PixelPet from './pet/PixelPet';
 import useSprite from './pet/useSprite';
 import styles from './PetTab.module.css';
 
-// A short, visible sign of the pet's mood (the placeholder pet looks the same in
-// every mood until the designer's sprites arrive).
+// A short, visible sign of the pet's mood, next to the sprite (public/pet/<mood>.png;
+// a missing mood falls back to idle.png, then to the pixel pet).
 const MOOD_BADGE = {
   happy: null,
   excited: '✨ Yay!',
