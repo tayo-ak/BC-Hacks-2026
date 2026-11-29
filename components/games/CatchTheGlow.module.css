@@ -1,0 +1,183 @@
+/* Catch the Glow. Sizes use cqw (relative to the Screen container) so the game
+   fits the 4:3 screen on laptop and phone. Palette variables only. */
+
+.game {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1.5cqw;
+  padding: 2.5cqw 4cqw;
+  color: var(--plum-ink);
+}
+
+/* Start / result screens: centred column */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6cqw;
+  text-align: center;
+}
+
+/* Result screen: text group at the top, button group at the bottom, empty middle */
+.result {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  text-align: center;
+}
+
+.result > .group:last-child {
+  grid-row: 3;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2cqw;
+}
+
+.header,
+.footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 3.4cqw;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+}
+
+.title {
+  font-size: 5cqw;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.big {
+  font-size: 4.4cqw;
+  font-weight: 700;
+}
+
+.small,
+.note {
+  font-size: 3.4cqw;
+  letter-spacing: 0.05em;
+}
+
+.note {
+  opacity: 0.85;
+}
+
+.best {
+  font-size: 4.4cqw;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+/* Start / Play again: big, chunky, presses down */
+.start {
+  min-width: 40%;
+  min-height: max(36px, 10cqw);
+  padding: 1.2cqw 5cqw;
+  border: 3px solid var(--outline);
+  border-radius: 999px;
+  background: var(--mint);
+  box-shadow: 0 0.8cqw 0 var(--outline);
+  color: var(--plum-ink);
+  font-family: inherit;
+  font-size: max(13px, 4cqw);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.start:active:not([aria-disabled='true']) {
+  transform: translateY(0.8cqw);
+  box-shadow: 0 0 0 var(--outline);
+}
+
+.start[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.start:focus-visible,
+.cell:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: 2px;
+}
+
+/* The 3×3 board: as big as the space allows, always square */
+.gridWrap {
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.grid {
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 1.8cqw;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 3px solid var(--outline);
+  border-radius: 1.5cqw;
+  background: color-mix(in srgb, var(--plum-ink) 12%, var(--screen));
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dot {
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--plum-ink) 22%, var(--screen));
+}
+
+/* The light! */
+.lit {
+  background: var(--cream);
+  box-shadow:
+    0 0 0 0.8cqw color-mix(in srgb, var(--butter) 70%, transparent),
+    0 0 4cqw var(--butter);
+  animation: popIn 160ms steps(2);
+}
+
+.lit .dot {
+  width: 45%;
+  height: 45%;
+  background: var(--butter);
+  box-shadow: 0 0 2cqw var(--butter);
+}
+
+@keyframes popIn {
+  from {
+    transform: scale(0.85);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lit {
+    animation: none;
+  }
+}
