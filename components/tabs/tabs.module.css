@@ -195,7 +195,8 @@
 .chatTab {
   height: 100%;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto auto;
+  /* messages | (talking note, only when shown) | chips | talk button */
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
   gap: 1.5cqw;
   padding: 0 0 2cqw;
 }
@@ -372,6 +373,30 @@
   .listeningDot {
     animation: none;
   }
+}
+
+/* Live words while the child is talking: a faded, dashed version of their bubble.
+   Only the background fades, so the words stay easy to read. */
+.previewBubble {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--kid-bubble) 45%, transparent);
+}
+
+/* Short friendly note about talking ("Keep holding...", "I didn't catch that...").
+   A row of its own above the chips, so it never covers Lumo's newest reply.
+   Lavender like Lumo's bubbles (not butter like the tappable chips). */
+.speechMessage {
+  margin: 0 3cqw;
+  padding: 1cqw 3cqw;
+  border: 3px solid var(--outline);
+  border-radius: 14px;
+  background: var(--lavender);
+  font-size: max(14px, 4cqw);
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-align: center;
+  pointer-events: none;
 }
 
 /* Hold to talk */

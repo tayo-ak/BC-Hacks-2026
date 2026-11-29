@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import useSpeech from '@/lib/useSpeech';
 import styles from './tabs.module.css';
 
 function MicIcon() {
@@ -20,14 +21,28 @@ const STARTERS = [
 ];
 const STICK_PX = 40; // "at the bottom" if within this many px of it
 
+// Friendly notes about talking (the chips below always work).
+const NOTES = {
+  tap: 'Keep holding the button while you talk! 👇',
+  nothing: "I didn't catch that, try again!",
+  unsupported: "Talking doesn't work in this browser. Try the buttons! 👇",
+  denied: "I can't hear you. Ask a grown-up to allow the microphone. 🎤",
+  'no-mic': 'No microphone found. Try the buttons! 👇',
+  failed: "Talking isn't working right now. Try the buttons! 👇",
+};
+// How long each note stays (ms). null = stays until the next press (needs a grown-up / a different browser).
+const NOTE_MS = { tap: 3000, nothing: 3000, 'no-mic': 8000, failed: 8000, denied: null, unsupported: null };
+const QUICK_TAP_MS = 700; // shorter than this = a tap, not a hold
+
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
- * Kids talk by holding the on-screen "Hold to talk" button.
- * onTalkStart / onTalkEnd: optional, called when the hold starts/ends
- * (speech-to-text gets wired up to these in the next step).
+ * Kids talk by holding the on-screen "Hold to talk" button: hold = listen,
+ * release = send what was heard (speech-to-text via lib/useSpeech.js).
+ * onTalkStart / onTalkEnd(reason): optional extra callbacks when the hold
+ * starts/ends; reason is 'release' (sent) or 'cancel' (interrupted, nothing sent).
  * listening: optional, forces the "Listening..." state from outside.
  */
 export default function ChatTab({
@@ -38,11 +53,25 @@ export default function ChatTab({
   onTalkStart,
   onTalkEnd,
 }) {
-  const [holding, setHolding] = useState(false); // talk button is held down (for display)
-  const holdingRef = useRef(false); // same, but always current (pointerup + lostpointercapture both fire)
+  const holdingRef = useRef(false); // talk button is held down (pointerup + lostpointercapture both fire)
   const pointerRef = useRef(null); // the finger/mouse that started the hold
+  const pressedAt = useRef(0); // when the hold started (to spot a quick tap)
   const onTalkEndRef = useRef(onTalkEnd);
-  const isListening = listening || holding;
+  const [tapNote, setTapNote] = useState(false); // "Keep holding..." after a quick tap
+
+  // Speech-to-text: whatever is heard is sent like a typed message.
+  const speech = useSpeech({ onFinal: (text) => actions?.sendMessage(text) });
+  const isListening = listening || speech.listening;
+  const noteKey = tapNote ? 'tap' : speech.error;
+  const note = noteKey ? NOTES[noteKey] : null;
+
+  // Short notes disappear by themselves; "ask a grown-up" ones stay until the next press.
+  useEffect(() => {
+    const ms = noteKey ? NOTE_MS[noteKey] : null;
+    if (!ms) return undefined;
+    const timer = setTimeout(() => (noteKey === 'tap' ? setTapNote(false) : speech.clearError()), ms);
+    return () => clearTimeout(timer);
+  }, [noteKey, speech.clearError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     onTalkEndRef.current = onTalkEnd;
@@ -52,27 +81,41 @@ export default function ChatTab({
   // so the microphone never stays on.
   useEffect(
     () => () => {
-      if (holdingRef.current) onTalkEndRef.current?.();
+      // (useSpeech also stops the microphone itself when the tab unmounts.)
+      if (holdingRef.current) onTalkEndRef.current?.('cancel');
     },
     [],
   );
 
   const startTalk = () => {
-    if (holdingRef.current || isThinking) return;
+    // Ignore while Lumo is replying, or while the last hold is still finishing.
+    if (holdingRef.current || isThinking || speech.listening) return;
     holdingRef.current = true;
-    setHolding(true);
+    pressedAt.current = Date.now();
+    setTapNote(false);
+    speech.start(); // also clears any old note
     onTalkStart?.();
   };
-  const endTalk = () => {
+  // reason 'release': the child let go → send what was heard.
+  // reason 'cancel': the hold was interrupted (focus lost, touch cancelled) → send nothing.
+  const endTalk = (reason = 'release') => {
     if (!holdingRef.current) return;
     holdingRef.current = false;
     pointerRef.current = null;
-    setHolding(false);
-    onTalkEnd?.();
+    // A quick tap isn't enough to say anything: teach "keep holding", send nothing.
+    if (reason === 'release' && Date.now() - pressedAt.current < QUICK_TAP_MS) {
+      speech.cancel();
+      setTapNote(true);
+      onTalkEnd?.('cancel');
+      return;
+    }
+    if (reason === 'cancel') speech.cancel();
+    else speech.stop();
+    onTalkEnd?.(reason);
   };
   // Pointer events only count for the pointer that started the hold.
-  const endTalkFor = (e) => {
-    if (pointerRef.current === null || e.pointerId === pointerRef.current) endTalk();
+  const endTalkFor = (e, reason) => {
+    if (pointerRef.current === null || e.pointerId === pointerRef.current) endTalk(reason);
   };
 
   const scrollRef = useRef(null); // the scrolling box
@@ -137,6 +180,13 @@ export default function ChatTab({
               </li>
             ))}
 
+            {/* Live preview of the words being heard (not sent until release) */}
+            {speech.listening && speech.interim && (
+              <li className={`${styles.bubble} ${styles.kidBubble} ${styles.previewBubble}`} aria-hidden="true">
+                {speech.interim}
+              </li>
+            )}
+
             {isThinking && (
               <li className={`${styles.bubble} ${styles.petBubble} ${styles.typing}`}>
                 <span className={styles.srOnly}>Lumo is typing</span>
@@ -154,11 +204,22 @@ export default function ChatTab({
             Listening...
           </div>
         )}
+
       </div>
+
+      {/* Its own row (not on top of the messages), so Lumo's newest reply stays visible */}
+      {note && !isListening && (
+        <p className={styles.speechMessage} aria-hidden="true">
+          {note}
+        </p>
+      )}
 
       {/* Always on the page so screen readers notice when the text changes */}
       <div className={styles.srOnly} role="status" aria-live="polite">
         {isListening ? 'Listening' : lastPetText}
+      </div>
+      <div className={styles.srOnly} role="status" aria-live="polite">
+        {isListening ? '' : note}
       </div>
 
       <div className={styles.chips}>
@@ -184,6 +245,7 @@ export default function ChatTab({
         <button
           type="button"
           className={`${styles.talk} ${isListening ? styles.talkActive : ''}`}
+          aria-label="Hold to talk"
           aria-pressed={isListening}
           aria-disabled={isThinking}
           onPointerDown={(e) => {
@@ -192,10 +254,11 @@ export default function ChatTab({
             e.currentTarget.setPointerCapture?.(e.pointerId); // keep the hold if the finger slides a bit
             startTalk();
           }}
-          onPointerUp={endTalkFor}
-          onPointerCancel={endTalkFor}
-          onLostPointerCapture={endTalkFor}
-          onBlur={endTalk}
+          onPointerUp={(e) => endTalkFor(e, 'release')}
+          onPointerCancel={(e) => endTalkFor(e, 'cancel')}
+          // Normally pointerup comes first; losing capture on its own means the hold was interrupted.
+          onLostPointerCapture={(e) => endTalkFor(e, 'cancel')}
+          onBlur={() => endTalk('cancel')}
           onKeyDown={(e) => {
             if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
               e.preventDefault();
@@ -203,7 +266,7 @@ export default function ChatTab({
             }
           }}
           onKeyUp={(e) => {
-            if (e.key === ' ' || e.key === 'Enter') endTalk();
+            if (e.key === ' ' || e.key === 'Enter') endTalk('release');
           }}
           onContextMenu={(e) => e.preventDefault()}
         >
