@@ -10,5 +10,6 @@ export default defineConfig({
     include: ['tests/**/*.test.{js,jsx}'],
     environment: 'node', // the hook test switches itself to jsdom
     restoreMocks: true,
+    setupFiles: ['./tests/setup.js'], // jsdom stand-ins + cleanup
   },
 });

@@ -8,7 +8,7 @@
 // The OpenAI key stays on the server (process.env), never sent to the browser.
 
 import OpenAI from 'openai';
-import { ROLES, isMood, clampStat } from '@/lib/contract';
+import { ROLES, isMood, clampStat, toAnswerMood } from '@/lib/contract';
 import { getActivityById } from '@/lib/activities';
 import { buildSystemPrompt } from '@/lib/prompt';
 import { fallbackReply, needsGrownUp } from '@/lib/chatFallback';
@@ -93,8 +93,7 @@ function cleanAiAnswer(raw, parentTasks, lastUserText) {
 
   return {
     reply: data.reply.trim().slice(0, MAX_REPLY),
-    // 'talking' is the "waiting for a reply" face, so it's never a valid answer mood.
-    emotion: isMood(data.emotion) && data.emotion !== 'talking' ? data.emotion : 'happy',
+    emotion: toAnswerMood(data.emotion), // never 'talking' (that's the waiting face)
     activityId,
     // Safety net: worrying words always light up the Call button, even if the AI forgets.
     suggestCall: data.suggestCall === true || needsGrownUp(lastUserText),

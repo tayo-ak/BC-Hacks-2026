@@ -1,32 +1,7 @@
 'use client';
 
+import { AppleIcon, HeartIcon, MoonIcon } from './icons';
 import styles from './Device.module.css';
-
-// Simple line icons for the casing buttons (stroke uses currentColor = plum ink).
-function AppleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 7c-1.5-1.2-5-1.4-6.3 1.6-1.2 2.8.2 7.4 2.6 9.7 1.2 1.1 2.4 1 3.7.4 1.3.6 2.5.7 3.7-.4 2.4-2.3 3.8-6.9 2.6-9.7C17 5.6 13.5 5.8 12 7Z" />
-      <path d="M12 7c0-1.8.6-3.2 2-4" />
-    </svg>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5Z" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20Z" />
-    </svg>
-  );
-}
 
 /**
  * The handheld casing. Whatever you put inside <Device>…</Device> shows on the screen.
