@@ -37,11 +37,11 @@ Today Lumo is a **web app that simulates a handheld device**. A dedicated low-co
 |---|---|
 | **The device** | A handheld casing with three physical buttons: **Feed · Nap · Play** (each gives +3 Friendship, then rests for a few seconds). Tabs on the screen: **Pet · Tasks · Games · Chat**. |
 | **Pet tab** | The **Glow** and **Friend** bars, Lumo the bee (32×32 pixel sprites, one per mood), a mood badge (✨ Yay! · 💤 Zzz · 🍎 Snack? · 💧 Needs a hug) and a **Call** button for the connected parent. |
-| **Tasks tab** | Tasks set by the parent. **Tapping a task** ticks it off and gives **+10 Glow** with a celebration. Each task counts once a day. |
+| **Tasks tab** | Tasks set by the parent. **Tapping a task** sends it to the parent (⏳ *Waiting for your grown-up*). When the parent approves it, the child gets **+10 Glow** with a celebration. If the parent says *Not done*, a kind note appears and the child can try again. Each task counts once a day. |
 | **Games tab** | Two mini-games: **Catch the Glow** (tap the light on a 3×3 grid) and **Cloud Float** (float Lumo through the gaps). Each round lasts 30 s, gives +10 Friendship and keeps a best score. |
 | **Chat tab** | Message bubbles, three starter chips (😂 Joke · 🥱 Bored · 👋 Hi!) and **Hold to talk** (speech-to-text: hold, speak, release). Shows how many free chats are left today. |
 | **AI chat** | `POST /api/chat`: OpenAI with a kid-safe prompt, a keyword fallback (also used when offline or without a key) and a privacy filter. It never fails from the app's point of view. |
-| **Parent page** (`/parent`) | A 4-digit PIN. Add or remove today's tasks (with one-tap ideas). See what's done today, the **topics** talked about, **Lumo's mood in chats**, and **alerts** (a worry spotted in chat, or "📞 Called you" when the child taps Call). |
+| **Parent page** (`/parent`) | A 4-digit PIN. Add or remove today's tasks (with one-tap ideas). **Approve** the tasks the child ticked, or mark them **Not done** (so nobody earns Glow for a bed that wasn't made). See what's done today, the **topics** talked about, **Lumo's mood in chats**, and **alerts** (a worry spotted in chat, or "📞 Called you" when the child taps Call). |
 | **Saving and sync** | Everything is saved in the browser and **synced between windows**, so the parent page updates within about a second. |
 
 ---
@@ -49,7 +49,7 @@ Today Lumo is a **web app that simulates a handheld device**. A dedicated low-co
 ## How Lumo works (the rules)
 
 - **Glow is a currency earned in real life.**
-  - It only comes from parent tasks: **+10 per task**.
+  - It only comes from parent tasks: **+10 per task, once the parent approves it**. Ticking a task only sends it to the parent.
   - It **never drifts down** on its own.
   - A new pet starts with **20 Glow** (kept low for the demo, so spending shows).
 - **Free every day** (resets at local midnight):
@@ -154,10 +154,10 @@ OPENAI_MODEL=                # optional, defaults to gpt-4o-mini
 ## Using the app
 
 1. **Look after Lumo:** press **Feed**, **Nap** or **Play** on the device. Watch the Friend bar and the mood change.
-2. **Do a task:** open **Tasks** and tap a task to tick it off, which gives +10 Glow and a celebration.
+2. **Do a task:** open **Tasks** and tap a task. It waits for the parent (⏳). On `/parent`, tap **Approve**: the kid device shows +10 Glow and a celebration. Or tap **Not done**: the kid sees a kind "try again" note.
 3. **Play:** open **Games**, pick a game, press **Start**. The first 3 rounds a day are free; after that a round costs 5 Glow.
 4. **Chat:** open **Chat**, tap a chip or hold **Hold to talk** and speak. The first 20 messages a day are free.
-5. **Parent view:** in a second window, open `/parent` and enter your PIN. Add a task, then watch it appear on the kid device. Tap **Call** on the kid device, and "📞 Called you" appears under Alerts.
+5. **Parent view:** in a second window, open `/parent` and enter your PIN. Add a task, then watch it appear on the kid device. Approve or send back the tasks the child ticked. Tap **Call** on the kid device, and "📞 Called you" appears under Alerts.
 
 ---
 
@@ -278,7 +278,7 @@ tests/                    Vitest + React Testing Library
 - **Use Chrome** on the Vercel (HTTPS) link or localhost. **Grant microphone permission beforehand** by holding *Hold to talk* once. The chips are the backup.
 - **Right before going on stage,** hold the **LUMO** logo for 5 s (or open `?reset=1`) for a fresh pet with 20 Glow.
 - **Parent view:** use two windows side by side in the same browser. **Choose the parent PIN beforehand** and tell the team.
-- **Show the Glow loop:** tick a task (+10 Glow), play a paid round (−5), then show the gentle "out of Glow" message.
+- **Show the Glow loop:** tick a task on the kid device (⏳ waiting), **approve it on the parent page** (+10 Glow and a celebration on the kid device), play a paid round (−5), then show the gentle "out of Glow" message. Show **Not done** too: the kid gets a kind "try again" note, with no Glow for a bed that wasn't made.
 - **Show safety:** at 0 Glow, say "I feel sad". It still goes through, and the Call button lights up.
 - **The parent contact is fictional** (a 555 number). On a laptop, tapping **Call** only shows the "Called you" alert, so tap it to show the parent view, not to make a real call.
 - **Lumo is a software prototype that simulates the device.** The hardware is shown only as a concept.

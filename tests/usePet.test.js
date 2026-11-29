@@ -142,11 +142,16 @@ describe('Feed / Play / Nap', () => {
 // --- activities -------------------------------------------------------------------
 
 describe('activities', () => {
-  it('"I did it!" on a parent task gives glow once, and records it for today', () => {
+  it('a ticked task waits for the parent; once approved it gives glow once and is recorded for today', () => {
     const { result } = setup();
     const task = result.current.parentTasks[0];
     const { glow } = result.current.pet;
     act(() => result.current.actions.completeActivity(task.id));
+    expect(result.current.pendingToday).toEqual([{ id: task.id, at: expect.any(Number) }]);
+    expect(result.current.pet.glow).toBe(glow); // not yet
+    expect(result.current.lastReward).toBeNull();
+    act(() => result.current.actions.approveTask(task.id));
+    expect(result.current.pendingToday).toEqual([]);
     expect(result.current.pet.glow).toBe(Math.min(100, glow + task.reward));
     expect(result.current.doneToday[0]).toMatchObject({ id: task.id, title: task.title });
     expect(result.current.lastReward).toMatchObject({ amount: task.reward, bar: 'glow' });
@@ -154,10 +159,41 @@ describe('activities', () => {
     expect(result.current.doneToday).toHaveLength(1);
   });
 
+  it('"Not done": no Glow, and the kind note stays (even after a while) until the child ticks a task again', async () => {
+    const { result } = setup();
+    const task = result.current.parentTasks[0];
+    const { glow } = result.current.pet;
+    act(() => result.current.actions.completeActivity(task.id));
+    act(() => result.current.actions.rejectTask(task.id));
+    expect(result.current.lastRejected).toMatchObject({ id: task.id, title: task.title });
+    expect(result.current.pendingToday).toEqual([]);
+    expect(result.current.pet.glow).toBe(glow);
+    await advance(60_000); // e.g. the child was on the Pet tab
+    expect(result.current.lastRejected).toMatchObject({ id: task.id });
+    act(() => result.current.actions.completeActivity(task.id)); // tries again
+    expect(result.current.lastRejected).toBeNull();
+  });
+
+  it('tick → Not done → tick → Approve gives exactly one reward', () => {
+    const { result } = setup();
+    const task = result.current.parentTasks[0];
+    const { glow } = result.current.pet;
+    act(() => result.current.actions.completeActivity(task.id));
+    act(() => result.current.actions.rejectTask(task.id));
+    act(() => result.current.actions.completeActivity(task.id));
+    act(() => result.current.actions.approveTask(task.id));
+    act(() => result.current.actions.approveTask(task.id));
+    act(() => result.current.actions.completeActivity(task.id));
+    expect(result.current.pet.glow).toBe(glow + task.reward);
+    expect(result.current.doneToday.filter((d) => d.id === task.id)).toHaveLength(1);
+    expect(result.current.pendingToday).toEqual([]);
+  });
+
   it('reports a reward briefly (for the celebration), not after a refresh', async () => {
     const { result, unmount } = setup();
     const task = result.current.parentTasks[0];
     act(() => result.current.actions.completeActivity(task.id));
+    act(() => result.current.actions.approveTask(task.id));
     expect(result.current.lastReward).toMatchObject({ amount: task.reward, bar: 'glow' });
     await advance(3000);
     expect(result.current.lastReward).toBeNull();

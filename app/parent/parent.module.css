@@ -299,10 +299,38 @@
   overflow-wrap: anywhere;
 }
 
+/* The child ticked it: waiting for the parent to approve (or send it back) */
+.taskWaiting {
+  flex-wrap: wrap;
+  border-style: dashed;
+}
+
+.approveRow {
+  flex-basis: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+.approveRow > button {
+  flex: 1;
+}
+
+.waitingCount {
+  font-weight: 700;
+}
+
 .statusDone,
-.statusTodo {
+.statusTodo,
+.statusWaiting {
   flex: none;
   font-size: 12px;
+}
+
+/* Waiting: highlighted so the parent spots it, but not bold like "Done" */
+.statusWaiting {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--parent-button);
 }
 
 .statusDone {

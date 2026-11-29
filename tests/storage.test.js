@@ -111,6 +111,23 @@ describe('sanitize', () => {
     expect(s.messages.at(-1).text).toBe('m49');
   });
 
+  it('tasks waiting for the parent: only real tasks, once each, never already done; lastRejected checked', () => {
+    const s = sanitize(
+      {
+        version: 1,
+        parentTasks: [{ id: 'a', title: 'Make your bed' }, { id: 'b', title: 'Read' }],
+        doneToday: [{ id: 'b', title: 'Read', at: NOW }],
+        pendingToday: [{ id: 'a', at: 5 }, { id: 'a', at: 6 }, { id: 'b', at: 7 }, { id: 'gone', at: 8 }, 'junk', null],
+        lastRejected: { id: 'a', title: 'Make your bed', at: 9 },
+      },
+      NOW,
+    );
+    expect(s.pendingToday).toEqual([{ id: 'a', at: 5 }]);
+    expect(s.lastRejected).toEqual({ id: 'a', title: 'Make your bed', at: 9 });
+    expect(sanitize({ version: 1, lastRejected: { id: 3 } }, NOW).lastRejected).toBeNull();
+    expect(sanitize({ version: 1 }, NOW)).toMatchObject({ pendingToday: [], lastRejected: null }); // older saves
+  });
+
   it('Glow counters: free chats used is a whole number ≥ 0, and a paid round never survives a refresh', () => {
     expect(sanitize({ version: 1, chatsUsed: 7, roundOpen: true, glow: 0 }, NOW)).toMatchObject({ chatsUsed: 7, roundOpen: false, glow: 0 });
     for (const bad of [-3, 'lots', null, NaN]) expect(sanitize({ version: 1, chatsUsed: bad }, NOW).chatsUsed).toBe(0);

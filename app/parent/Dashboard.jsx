@@ -1,7 +1,7 @@
 'use client';
 
-// The grown-up dashboard: today's tasks (add / remove, done status) and a short,
-// private summary of the day. It never shows anything the child typed or said.
+// The grown-up dashboard: today's tasks (add / remove, approve what the child ticked)
+// and a short, private summary of the day. It never shows anything the child typed or said.
 
 import { useState } from 'react';
 import { ALERT_LABELS, PARENT_TASKS_MAX, TASK_TITLE_MAX } from '@/lib/contract';
@@ -13,9 +13,11 @@ const time = (at) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minu
 
 const MOOD_WORDS = { happy: 'happy 😊', excited: 'excited ✨', sad: 'a bit sad 💧', sleepy: 'sleepy 💤', hungry: 'hungry 🍎' };
 
-function TasksCard({ parentTasks, doneToday, actions }) {
+function TasksCard({ parentTasks, doneToday, pendingToday = [], actions }) {
   const [title, setTitle] = useState('');
   const doneAt = new Map(doneToday.map((d) => [d.id, d.at]));
+  const waitingIds = new Set(pendingToday.map((p) => p.id));
+  const waitingCount = parentTasks.filter((t) => waitingIds.has(t.id) && !doneAt.has(t.id)).length;
   const full = parentTasks.length >= PARENT_TASKS_MAX;
   const ideas = PARENT_TASK_IDEAS.filter((idea) => !parentTasks.some((t) => t.title.toLowerCase() === idea.toLowerCase()));
   const doneCount = parentTasks.filter((t) => doneAt.has(t.id)).length;
@@ -34,6 +36,7 @@ function TasksCard({ parentTasks, doneToday, actions }) {
         {parentTasks.length > 0 && (
           <span className={styles.count}>
             {doneCount}/{parentTasks.length} done
+            {waitingCount > 0 && <strong className={styles.waitingCount}> · {waitingCount} waiting</strong>}
           </span>
         )}
       </div>
@@ -42,22 +45,47 @@ function TasksCard({ parentTasks, doneToday, actions }) {
         <p className={styles.empty}>No tasks yet. Add one below, and it appears on Lumo straight away.</p>
       ) : (
         <ul className={styles.list}>
-          {parentTasks.map((task) => (
-            <li key={task.id} className={styles.taskRow}>
-              <span className={styles.taskTitle}>{task.title}</span>
-              <span className={doneAt.has(task.id) ? styles.statusDone : styles.statusTodo}>
-                {doneAt.has(task.id) ? `✓ Done ${time(doneAt.get(task.id))}` : 'Not yet'}
-              </span>
-              <button
-                type="button"
-                className={styles.iconButton}
-                onClick={() => actions.removeParentTask(task.id)}
-                aria-label={`Remove ${task.title}`}
-              >
-                ✕
-              </button>
-            </li>
-          ))}
+          {parentTasks.map((task) => {
+            const isDone = doneAt.has(task.id);
+            const isWaiting = !isDone && waitingIds.has(task.id);
+            return (
+              <li key={task.id} className={`${styles.taskRow} ${isWaiting ? styles.taskWaiting : ''}`}>
+                <span className={styles.taskTitle}>{task.title}</span>
+                <span className={isDone ? styles.statusDone : isWaiting ? styles.statusWaiting : styles.statusTodo}>
+                  {isDone ? `✓ Done ${time(doneAt.get(task.id))}` : isWaiting ? '⏳ Waiting' : 'Not yet'}
+                </span>
+                <button
+                  type="button"
+                  className={styles.iconButton}
+                  onClick={() => actions.removeParentTask(task.id)}
+                  aria-label={`Remove ${task.title}`}
+                >
+                  ✕
+                </button>
+                {/* The child says it's done: check, then approve (+Glow) or send it back */}
+                {isWaiting && (
+                  <span className={styles.approveRow}>
+                    <button
+                      type="button"
+                      className={`${styles.plainButton} ${styles.mainButton}`}
+                      onClick={() => actions.approveTask(task.id)}
+                      aria-label={`Approve ${task.title}`}
+                    >
+                      ✓ Approve
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.plainButton}
+                      onClick={() => actions.rejectTask(task.id)}
+                      aria-label={`${task.title}: not done`}
+                    >
+                      Not done
+                    </button>
+                  </span>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -173,7 +201,7 @@ export default function Dashboard({ petState, log, onLock }) {
           🔒 Lock
         </button>
       </header>
-      <TasksCard parentTasks={parentTasks} doneToday={doneToday} actions={actions} />
+      <TasksCard parentTasks={parentTasks} doneToday={doneToday} pendingToday={petState.pendingToday} actions={actions} />
       <TodayCard doneToday={doneToday} log={log} />
     </div>
   );
