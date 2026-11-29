@@ -2,7 +2,7 @@
 // Hook tests for usePet().actions.sendMessage (lib/usePet.js).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, cleanup } from '@testing-library/react';
 import usePet from '@/lib/usePet';
 
 // A fetch response the hook understands.
@@ -27,6 +27,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
