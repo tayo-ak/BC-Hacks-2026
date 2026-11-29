@@ -1,7 +1,7 @@
 // Unit tests for lib/chatFallback.js: every branch, case, and word-boundary behaviour.
 
 import { describe, it, expect } from 'vitest';
-import { detectConcern, fallbackReply, hasPersonalInfo, needsGrownUp } from '@/lib/chatFallback';
+import { SWEAR_REPLY, detectConcern, fallbackReply, hasPersonalInfo, hasSwearWord, needsGrownUp } from '@/lib/chatFallback';
 import { CONCERNS, MOODS, toTopic } from '@/lib/contract';
 
 const withMum = { contactNames: ['Mum'] };
@@ -226,5 +226,38 @@ describe('summary labels (topic + concern), never the child words', () => {
     expect(detectConcern("i don't feel sad, i am so scared")).toBe('upset');
     expect(needsGrownUp("I'm not sad but I'm scared")).toBe(true);
     expect(detectConcern("I'm not sad")).toBeNull();
+  });
+});
+
+// --- swear words: always the same gentle rule ----------------------------------------
+
+describe('swear words', () => {
+  it.each(['fuck', 'what the FUCK', 'fuuuck this', 'f**k', 'this is shit', 'sh!t', 'shitty game', 'you bitch', 'damn it', 'what the hell', 'wtf', 'asshole', 'crap'])(
+    '%s → "That\'s not a good word", every time',
+    (text) => {
+      const r = reply(text);
+      expectShape(r);
+      expect(r.reply).toBe(SWEAR_REPLY);
+      expect(r).toMatchObject({ concern: 'unkind', suggestCall: false, topic: null });
+      expect(hasSwearWord(text)).toBe(true);
+      expect(detectConcern(text)).toBe('unkind');
+    },
+  );
+
+  it.each(['hello', 'my class is fun', 'I assume so', 'scrap paper', 'a shell on the beach', 'Scunthorpe', 'Dickens wrote books', 'pass the ball', 'Mississippi'])(
+    '%s → not a swear word',
+    (text) => {
+      expect(hasSwearWord(text)).toBe(false);
+      expect(reply(text).reply).not.toBe(SWEAR_REPLY);
+    },
+  );
+
+  it('an upset or hurt child who swears gets kindness first, not a telling-off', () => {
+    const sad = reply('I feel sad, everything is shit');
+    expect(sad.reply).not.toBe(SWEAR_REPLY);
+    expect(sad).toMatchObject({ concern: 'upset', suggestCall: true });
+    const hurt = reply('damn my tummy hurts');
+    expect(hurt.reply).not.toBe(SWEAR_REPLY);
+    expect(hurt.concern).toBe('hurt');
   });
 });

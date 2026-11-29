@@ -12,7 +12,7 @@ import OpenAI from 'openai';
 import { ROLES, isConcern, isMood, clampStat, mostSerious, toAnswerMood, toTopic } from '@/lib/contract';
 import { getActivityById } from '@/lib/activities';
 import { buildSystemPrompt } from '@/lib/prompt';
-import { detectConcern, fallbackReply, hasPersonalInfo, needsGrownUp } from '@/lib/chatFallback';
+import { detectConcern, fallbackReply, hasPersonalInfo, hasSwearWord, needsGrownUp } from '@/lib/chatFallback';
 
 export const maxDuration = 15; // seconds; the AI call itself gives up after 8
 
@@ -141,6 +141,10 @@ export async function POST(request) {
   const apiKey = process.env.OPENAI_API_KEY;
   // No key, or nothing from the child to answer: don't call the AI.
   if (!apiKey || !lastUserText) return fallback();
+  // A swear word gets Lumo's fixed "That's not a good word" reply, without asking the
+  // AI (instant, the same every time, costs nothing). A child who also sounds upset or
+  // hurt still goes to the AI for a caring answer.
+  if (hasSwearWord(rawText) && !needsGrownUp(rawText)) return fallback();
 
   try {
     const client = new OpenAI({ apiKey, timeout: AI_TIMEOUT_MS, maxRetries: 0 });
