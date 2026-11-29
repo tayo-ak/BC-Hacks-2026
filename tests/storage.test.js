@@ -110,4 +110,11 @@ describe('sanitize', () => {
     expect(s.messages).toHaveLength(30);
     expect(s.messages.at(-1).text).toBe('m49');
   });
+
+  it('Glow counters: free chats used is a whole number ≥ 0, and a paid round never survives a refresh', () => {
+    expect(sanitize({ version: 1, chatsUsed: 7, roundOpen: true, glow: 0 }, NOW)).toMatchObject({ chatsUsed: 7, roundOpen: false, glow: 0 });
+    for (const bad of [-3, 'lots', null, NaN]) expect(sanitize({ version: 1, chatsUsed: bad }, NOW).chatsUsed).toBe(0);
+    expect(sanitize({ version: 1, chatsUsed: 2.7 }, NOW).chatsUsed).toBe(2);
+    expect(sanitize({ version: 1 }, NOW).chatsUsed).toBe(0); // older saves (before Glow was a currency)
+  });
 });

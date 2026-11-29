@@ -53,7 +53,7 @@ describe('RewardBurst (props only)', () => {
 
 describe('Screen shows the celebration over any tab', () => {
   it('celebrates on the Games tab too, and shows nothing without a reward', () => {
-    const petState = { isLoaded: true, lastReward: { amount: 10, bar: 'friendship', at: 5 } };
+    const petState = { isLoaded: true, gameRoundsLeftToday: 3, glow: 50, lastReward: { amount: 10, bar: 'friendship', at: 5 } };
     const { rerender } = render(<Screen tab="games" onTabChange={() => {}} petState={petState} />);
     expect(announced()).toBe('+10 FRIEND');
     rerender(<Screen tab="games" onTabChange={() => {}} petState={{ ...petState, lastReward: null }} />);

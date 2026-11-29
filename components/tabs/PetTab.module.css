@@ -53,7 +53,7 @@
   transition: width 400ms steps(8);
 }
 
-/* Below LOW_STAT: the bar pulses red (animation beats the inline fill colour) */
+/* Friendship below LOW_STAT: the bar pulses red (animation beats the inline fill colour) */
 .low .barFill {
   animation: lowPulse 1s steps(1) infinite;
 }

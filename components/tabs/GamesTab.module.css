@@ -26,6 +26,30 @@
   gap: 3cqw;
 }
 
+/* The cards, with room for the "out of Glow" message on top of them */
+.cardsWrap {
+  position: relative;
+  min-height: 0;
+  display: grid;
+}
+
+/* Out of Glow: the cards fade back and the message sits in the middle */
+.resting {
+  opacity: 0.35;
+}
+
+.resting .card {
+  cursor: not-allowed;
+}
+
+.outOfGlow {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .card {
   width: 100%;
   height: 100%;

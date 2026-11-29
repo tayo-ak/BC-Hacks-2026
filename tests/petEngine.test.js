@@ -2,7 +2,7 @@
 
 import { describe, it, expect } from 'vitest';
 import * as E from '@/lib/petEngine';
-import { CARE_REWARD, GAME_ROUNDS_PER_DAY, LOW_STAT, PARENT_TASKS_MAX, STAT_FLOOR, TIMING } from '@/lib/contract';
+import { CARE_REWARD, GAME_ROUNDS_PER_DAY, GLOW, LOW_STAT, PARENT_TASKS_MAX, STAT_FLOOR, TIMING } from '@/lib/contract';
 import { GAME_ACTIVITIES } from '@/lib/activities';
 
 const T = TIMING.demo;
@@ -35,31 +35,36 @@ describe('createPet / resetPet', () => {
 });
 
 describe('tick: drift + day rollover', () => {
-  it('both bars drop 1 per drift interval, never below STAT_FLOOR', () => {
+  it('friendship drops 1 per drift interval, never below STAT_FLOOR; Glow NEVER drifts', () => {
     const p = fresh();
     expect(E.tick(p, NOW + T.driftEveryMs - 1, T)).toBe(p); // nothing yet: same object
     const after3 = E.tick(p, NOW + 3 * T.driftEveryMs, T);
-    expect(after3.glow).toBe(p.glow - 3);
     expect(after3.friendship).toBe(p.friendship - 3);
+    expect(after3.glow).toBe(p.glow);
     const muchLater = E.tick(p, NOW + 1000 * T.driftEveryMs, T);
-    expect(muchLater.glow).toBe(STAT_FLOOR);
     expect(muchLater.friendship).toBe(STAT_FLOOR);
+    expect(muchLater.glow).toBe(p.glow);
+    expect(E.tick({ ...p, glow: 0 }, NOW + 1000 * T.driftEveryMs, T).glow).toBe(0); // stays 0, never a floor bonus
   });
 
   it('keeps the remainder (no time lost between ticks)', () => {
     const p = fresh();
     const a = E.tick(p, NOW + 1.5 * T.driftEveryMs, T);
     const b = E.tick(a, NOW + 2 * T.driftEveryMs, T);
-    expect(b.glow).toBe(p.glow - 2);
+    expect(b.friendship).toBe(p.friendship - 2);
   });
 
-  it('a new day clears today\'s list and the game rounds', () => {
+  it('a new day clears today\'s list and the free game rounds + chats (Glow is kept)', () => {
     let p = E.completeActivity(fresh(), fresh().parentTasks[0].id, NOW, T);
-    p = { ...p, gameRoundsUsed: 2 };
+    p = { ...p, gameRoundsUsed: 3, chatsUsed: GLOW.freeChatsPerDay };
     const tomorrow = new Date(2026, 10, 29, 7, 0, 0).getTime();
     const next = E.rollDay(p, tomorrow);
     expect(next.doneToday).toEqual([]);
     expect(next.gameRoundsUsed).toBe(0);
+    expect(next.chatsUsed).toBe(0);
+    expect(E.gameRoundsLeft(next)).toBe(GLOW.freeGameRoundsPerDay);
+    expect(E.freeChatsLeft(next)).toBe(GLOW.freeChatsPerDay);
+    expect(next.glow).toBe(p.glow);
     expect(next.day).toBe('2026-11-29');
     expect(E.rollDay(next, tomorrow)).toBe(next);
   });
@@ -127,8 +132,8 @@ describe('moodAt (priority)', () => {
     const fedLater = { ...p, lastFedAt: NOW + T.tiredAfterMs };
     expect(E.moodAt(fedLater, NOW + T.tiredAfterMs + 1, {}, T)).toBe('sleepy');
   });
-  it('sad when a bar is low; happy otherwise', () => {
-    expect(E.moodAt({ ...p, glow: LOW_STAT - 1 }, NOW, {}, T)).toBe('sad');
+  it('sad when Friendship is low (never because of Glow); happy otherwise', () => {
+    expect(E.moodAt({ ...p, glow: 0 }, NOW, {}, T)).toBe('happy');
     expect(E.moodAt({ ...p, friendship: LOW_STAT - 1 }, NOW, {}, T)).toBe('sad');
     expect(E.moodAt(p, NOW, {}, T)).toBe('happy');
   });
@@ -146,13 +151,18 @@ describe('completeActivity', () => {
     expect(E.completeActivity(done, task.id, NOW + 1, T)).toBe(done); // no double glow
   });
 
-  it('game → FRIENDSHIP, limited to GAME_ROUNDS_PER_DAY rounds', () => {
+  it('game → FRIENDSHIP, one reward per started (paid) round', () => {
     let p = fresh();
-    for (let i = 0; i < GAME_ROUNDS_PER_DAY; i++) p = E.completeActivity(p, GAME_ID, NOW + i, T);
+    expect(E.completeActivity(p, GAME_ID, NOW, T)).toBe(p); // no round started: no reward
+    for (let i = 0; i < GAME_ROUNDS_PER_DAY; i++) {
+      p = E.startGameRound(p);
+      p = E.completeActivity(p, GAME_ID, NOW + i, T);
+      expect(p.roundOpen).toBe(false);
+      expect(E.completeActivity(p, GAME_ID, NOW + i, T)).toBe(p); // the same round can't pay twice
+    }
     expect(E.gameRoundsLeft(p)).toBe(0);
     expect(p.friendship).toBe(Math.min(100, fresh().friendship + GAME_ROUNDS_PER_DAY * GAME_ACTIVITIES[0].reward));
-    expect(p.glow).toBe(fresh().glow);
-    expect(E.completeActivity(p, GAME_ID, NOW + 100, T)).toBe(p); // no rounds left
+    expect(p.glow).toBe(fresh().glow); // free rounds cost no Glow, and games never give Glow
   });
 
   it('unknown id does nothing; a suggestion is cleared once done', () => {
@@ -210,5 +220,76 @@ describe('parent actions', () => {
     expect(E.addContact(p, { name: '', phone: '123' }, NOW)).toBe(p);
     expect(E.addContact(p, { name: 'X', phone: 'abc' }, NOW)).toBe(p);
     expect(E.removeContact(p, p.contacts[0].id).contacts).toEqual([]);
+  });
+});
+
+describe('Glow: a currency (lib/contract.js GLOW)', () => {
+  it('a parent task gives GLOW.taskReward (capped at the bar max)', () => {
+    const p = { ...fresh(), glow: 0 };
+    expect(E.completeActivity(p, p.parentTasks[0].id, NOW, T).glow).toBe(GLOW.taskReward);
+    const nearlyFull = { ...fresh(), glow: GLOW.max - 3 };
+    expect(E.completeActivity(nearlyFull, nearlyFull.parentTasks[0].id, NOW, T).glow).toBe(GLOW.max);
+  });
+
+  it('a new pet starts with GLOW.start, all free chats and rounds', () => {
+    const p = fresh();
+    expect(p.glow).toBe(GLOW.start);
+    expect(E.freeChatsLeft(p)).toBe(GLOW.freeChatsPerDay);
+    expect(E.gameRoundsLeft(p)).toBe(GLOW.freeGameRoundsPerDay);
+  });
+
+  it('spendGlow takes the amount if there is enough, otherwise nothing (same object)', () => {
+    const p = { ...fresh(), glow: 6 };
+    expect(E.spendGlow(p, 5, 'game').glow).toBe(1);
+    expect(E.spendGlow(p, 6, 'chat').glow).toBe(0);
+    expect(E.spendGlow(p, 7, 'game')).toBe(p); // not enough
+    for (const bad of [0, -1, 1.5, NaN, '2', undefined]) expect(E.spendGlow(p, bad, 'game')).toBe(p);
+    expect(E.spendGlow(p, 1, 'candy')).toBe(p); // unknown reason
+    expect(E.spendGlow(p, 1)).toBe(p);
+  });
+
+  it('game rounds: the free ones first, then GLOW.gameRoundCost each, then blocked', () => {
+    let p = { ...fresh(), glow: GLOW.gameRoundCost * 2 + 1 };
+    for (let i = 0; i < GLOW.freeGameRoundsPerDay; i++) {
+      expect(E.canStartGameRound(p)).toBe(true);
+      p = E.startGameRound(p);
+      expect(p.roundOpen).toBe(true);
+      p = { ...p, roundOpen: false };
+    }
+    expect(p.glow).toBe(GLOW.gameRoundCost * 2 + 1); // free rounds cost nothing
+    p = { ...E.startGameRound(p), roundOpen: false };
+    p = { ...E.startGameRound(p), roundOpen: false };
+    expect(p.glow).toBe(1);
+    expect(E.canStartGameRound(p)).toBe(false);
+    expect(E.startGameRound(p)).toBe(p); // can't afford: same object, round not started
+  });
+
+  it('chat price: worried = always free (even at 0 Glow), then free chats, then Glow, then blocked', () => {
+    const broke = { ...fresh(), glow: 0, chatsUsed: GLOW.freeChatsPerDay };
+    expect(E.chatPrice(broke, true)).toBe('safety');
+    expect(E.chatPrice(broke, false)).toBe('blocked');
+    expect(E.chatPrice({ ...broke, glow: GLOW.chatCost }, false)).toBe('glow');
+    expect(E.chatPrice(fresh(), false)).toBe('free');
+    expect(E.chatPrice(fresh(), true)).toBe('safety'); // doesn't even use a free chat
+  });
+
+  it('paying for chats: free count, then Glow; safety and blocked change nothing', () => {
+    let p = fresh();
+    for (let i = 0; i < GLOW.freeChatsPerDay; i++) p = E.payForChat(p, E.chatPrice(p));
+    expect(E.freeChatsLeft(p)).toBe(0);
+    expect(p.glow).toBe(GLOW.start);
+    p = E.payForChat(p, E.chatPrice(p));
+    expect(p.glow).toBe(GLOW.start - GLOW.chatCost);
+    expect(E.payForChat(p, 'safety')).toBe(p);
+    expect(E.payForChat(p, 'blocked')).toBe(p);
+  });
+
+  it('refundChat gives back exactly what was paid (for a reply that turned out to be a safety message)', () => {
+    const p = fresh();
+    expect(E.freeChatsLeft(E.refundChat(E.payForChat(p, 'free'), 'free'))).toBe(GLOW.freeChatsPerDay);
+    const paid = { ...p, chatsUsed: GLOW.freeChatsPerDay, glow: 3 };
+    expect(E.refundChat(E.payForChat(paid, 'glow'), 'glow').glow).toBe(3);
+    expect(E.refundChat(p, 'safety')).toBe(p);
+    expect(E.refundChat(p, 'free').chatsUsed).toBe(0); // never below 0
   });
 });
