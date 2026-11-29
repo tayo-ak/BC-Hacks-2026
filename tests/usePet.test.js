@@ -151,6 +151,24 @@ describe('activities', () => {
     expect(result.current.doneToday).toHaveLength(1);
   });
 
+  it('reports a reward briefly (for the celebration), not after a refresh', async () => {
+    const { result, unmount } = setup();
+    const task = result.current.parentTasks[0];
+    act(() => result.current.actions.completeActivity(task.id));
+    expect(result.current.lastReward).toMatchObject({ amount: task.reward, bar: 'glow' });
+    await advance(3000);
+    expect(result.current.lastReward).toBeNull();
+    unmount();
+    expect(setup().result.current.lastReward).toBeNull();
+  });
+
+  it('care presses never set lastReward (no confetti for Feed / Play / Nap)', () => {
+    const { result } = setup();
+    act(() => result.current.actions.feed());
+    expect(result.current.lastCare).not.toBeNull();
+    expect(result.current.lastReward).toBeNull();
+  });
+
   it('"Give me an idea" suggests a task and says it in the chat', () => {
     const { result } = setup();
     act(() => result.current.actions.requestActivity());

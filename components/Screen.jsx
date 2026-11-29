@@ -4,6 +4,7 @@ import PetTab from './tabs/PetTab';
 import TasksTab from './tabs/TasksTab';
 import GamesTab from './tabs/GamesTab';
 import ChatTab from './tabs/ChatTab';
+import RewardBurst from './RewardBurst';
 import styles from './Screen.module.css';
 
 export const TABS = [
@@ -46,6 +47,8 @@ export default function Screen({ tab, onTabChange, petState }) {
 
       <div className={styles.content} role="tabpanel">
         <Active {...petState} />
+        {/* Over every tab, so rewards from Tasks and games both celebrate */}
+        <RewardBurst lastReward={petState.lastReward} />
       </div>
     </div>
   );
