@@ -18,6 +18,9 @@ if (typeof window !== 'undefined') {
   };
   window.matchMedia ??= () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   Element.prototype.scrollTo ??= function scrollTo() {};
+  // jsdom has no canvas drawing: getContext() returns null (games skip drawing then)
+  // instead of printing "Not implemented" errors.
+  HTMLCanvasElement.prototype.getContext = () => null;
   // A minimal PointerEvent: a MouseEvent with a pointerId.
   window.PointerEvent ??= class PointerEvent extends MouseEvent {
     constructor(type, init = {}) {

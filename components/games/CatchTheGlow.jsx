@@ -9,6 +9,7 @@
 //   best             best score so far (shown; "New best!" when beaten)
 //   canPlay          false = Start / Play again are disabled (no rounds left today)
 //   note             short line under the button (e.g. "2 rounds left today")
+//   onBack           optional: show a "← Games" button that calls it
 //   random           optional, for tests (defaults to Math.random)
 
 import { useEffect, useRef, useState } from 'react';
@@ -39,7 +40,7 @@ export function nextCell(prev, random = Math.random) {
   return cell;
 }
 
-export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note = '', random = Math.random }) {
+export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note = '', onBack, random = Math.random }) {
   const [phase, setPhase] = useState('ready'); // 'ready' | 'playing' | 'done'
   const [score, setScore] = useState(0);
   const [lit, setLit] = useState(null); // index of the lit square, or null
@@ -136,11 +137,19 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
     lightTimer.current = setTimeout(() => showLight(cell), GAP_AFTER_HIT_MS);
   };
 
-  const startButton = (label, ref) => (
+  // Start / Play again and "← Games" side by side (fits small phones), the note below.
+  const buttons = (label, ref) => (
     <>
-      <button ref={ref} type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
-        {label}
-      </button>
+      <div className={styles.actions}>
+        <button ref={ref} type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
+          {label}
+        </button>
+        {onBack && (
+          <button type="button" className={styles.back} onClick={onBack}>
+            ← Games
+          </button>
+        )}
+      </div>
       {note && <p className={styles.note}>{note}</p>}
     </>
   );
@@ -185,7 +194,7 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
           <p className={styles.big}>You caught {score} {score === 1 ? 'light' : 'lights'}!</p>
           {newBest ? <p className={styles.best}>NEW BEST! ✨</p> : <p className={styles.small}>Best: {best}</p>}
         </div>
-        <div className={styles.group}>{startButton('Play again', againRef)}</div>
+        <div className={styles.group}>{buttons('Play again', againRef)}</div>
       </div>
     );
   }
@@ -195,7 +204,7 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
       <p className={styles.title}>✨ CATCH THE GLOW</p>
       <p className={styles.small}>Tap the light before it fades!</p>
       <p className={styles.small}>Best: {best}</p>
-      {startButton('Start')}
+      {buttons('Start')}
     </div>
   );
 }
