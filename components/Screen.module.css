@@ -51,6 +51,7 @@
 }
 
 .content {
+  position: relative; /* RewardBurst sits on top of the tab */
   min-height: 0;
   overflow: hidden;
 }

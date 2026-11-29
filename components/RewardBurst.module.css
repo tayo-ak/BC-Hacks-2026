@@ -1,0 +1,143 @@
+/* Reward celebration: sits over the tab content and never blocks taps.
+   Sizes use cqw (relative to the Screen container). */
+
+.burst {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ---------- Confetti: 12 pixel squares flying out from the middle ---------- */
+.confetti {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.piece {
+  --angle: 0deg;
+  position: absolute;
+  width: 2.2cqw;
+  height: 2.2cqw;
+  margin: -1.1cqw 0 0 -1.1cqw;
+  border: 1px solid var(--outline);
+  background: var(--piece-a);
+  opacity: 0;
+  animation: fly 1.2s steps(8) forwards;
+}
+
+/* Glow rewards: warm colours. Friendship rewards: pink and lavender. */
+.glow {
+  --piece-a: var(--peach);
+  --piece-b: var(--butter);
+  --piece-c: var(--cream);
+}
+
+.friendship {
+  --piece-a: var(--cotton-candy);
+  --piece-b: var(--lavender);
+  --piece-c: var(--mint);
+}
+
+.piece:nth-child(3n + 2) { background: var(--piece-b); }
+.piece:nth-child(3n) { background: var(--piece-c); }
+
+.piece:nth-child(1) { --angle: 0deg; }
+.piece:nth-child(2) { --angle: 30deg; animation-delay: 60ms; }
+.piece:nth-child(3) { --angle: 60deg; }
+.piece:nth-child(4) { --angle: 90deg; animation-delay: 60ms; }
+.piece:nth-child(5) { --angle: 120deg; }
+.piece:nth-child(6) { --angle: 150deg; animation-delay: 60ms; }
+.piece:nth-child(7) { --angle: 180deg; }
+.piece:nth-child(8) { --angle: 210deg; animation-delay: 60ms; }
+.piece:nth-child(9) { --angle: 240deg; }
+.piece:nth-child(10) { --angle: 270deg; animation-delay: 60ms; }
+.piece:nth-child(11) { --angle: 300deg; }
+.piece:nth-child(12) { --angle: 330deg; animation-delay: 60ms; }
+
+@keyframes fly {
+  0% {
+    transform: rotate(var(--angle)) translateY(0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--angle)) translateY(-26cqw);
+    opacity: 0;
+  }
+}
+
+/* ---------- Toast: pops in, stays, fades out by ~2 s ---------- */
+.toast {
+  position: relative;
+  padding: 1.5cqw 4cqw;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--reward);
+  color: var(--plum-ink);
+  font-size: 5cqw;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.2;
+  white-space: nowrap;
+  animation: toast 2s steps(10) forwards;
+}
+
+@keyframes toast {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  10% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  20%,
+  80% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+/* Reduced motion: no confetti, and the toast just fades (no movement) */
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+
+  .toast {
+    animation: fadeOnly 2s linear forwards;
+  }
+}
+
+@keyframes fadeOnly {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Read by screen readers, hidden on screen */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
