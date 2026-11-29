@@ -81,7 +81,7 @@ export function gridToPng(lines, name = 'grid') {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const file of readdirSync(GRIDS).filter((f) => f.endsWith('.txt'))) {
     const name = file.replace(/\.txt$/, '');
-    const lines = readFileSync(join(GRIDS, file), 'utf8').split('\n').filter(Boolean);
+    const lines = readFileSync(join(GRIDS, file), 'utf8').split(/\r?\n/).filter(Boolean);
     writeFileSync(join(OUT, `${name}.png`), gridToPng(lines, name));
     console.log(`public/pet/${name}.png`);
   }

@@ -33,7 +33,7 @@ describe('pet sprites', () => {
   it('the committed PNGs match their grids (rebuild with: node scripts/sprites/build.mjs)', () => {
     for (const file of readdirSync(GRIDS).filter((f) => f.endsWith('.txt'))) {
       const name = file.replace(/\.txt$/, '');
-      const lines = readFileSync(join(GRIDS, file), 'utf8').split('\n').filter(Boolean);
+      const lines = readFileSync(join(GRIDS, file), 'utf8').split(/\r?\n/).filter(Boolean);
       expect(readFileSync(join(PET, `${name}.png`)).equals(gridToPng(lines, name)), name).toBe(true);
     }
   });
@@ -41,7 +41,7 @@ describe('pet sprites', () => {
   it('grids use only palette letters and are exactly 32×32', () => {
     const allowed = new Set([...Object.keys(PALETTE), '.']);
     for (const file of readdirSync(GRIDS).filter((f) => f.endsWith('.txt'))) {
-      const lines = readFileSync(join(GRIDS, file), 'utf8').split('\n').filter(Boolean);
+      const lines = readFileSync(join(GRIDS, file), 'utf8').split(/\r?\n/).filter(Boolean);
       expect(lines, file).toHaveLength(32);
       for (const line of lines) {
         expect(line, file).toHaveLength(32);
