@@ -47,11 +47,6 @@ describe('buildSystemPrompt', () => {
     expect(moods).not.toContain('talking');
   });
 
-  it('never contains phone numbers (only names are passed in)', () => {
-    expect(prompt).not.toMatch(/\d{7,}/);
-    expect(prompt).not.toContain('+1');
-  });
-
   it('only uses the first contact name (the connected parent)', () => {
     const p = buildSystemPrompt({ pet, contactNames: ['Mum', 'Dad'] });
     expect(p).toContain('Mum');

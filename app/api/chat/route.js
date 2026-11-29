@@ -21,10 +21,23 @@ const MAX_TEXT = 300; // characters per message
 const MAX_REPLY = 300;
 const MAX_BODY_BYTES = 32_000; // a real request is ~5 KB; anything bigger isn't from our app
 
-// Phone-number-like runs of digits (7+ characters, e.g. 604-555-0101 or +16045550101).
-// Hidden before anything goes to the AI, so a child's (or parent's) number never leaves.
-const PHONE_LIKE = /\+?\d[\d\s().-]{5,}\d/g;
-const hideNumbers = (text) => text.replace(PHONE_LIKE, '[number hidden]');
+// Personal details are hidden before anything goes to the AI, so a child's (or a
+// parent's) phone number or email never leaves the server.
+//   Phone: a run of digits/separators with 9+ digits in total, e.g. 604-555-0101,
+//   +16045550101, (604) 555-0101, "6 0 4 5 5 5 0 1 0 1". Shorter runs are left alone so
+//   normal chat keeps working: "10 - 12 in football", "1 2 3 4 5 6 7 8", "2026-11-28".
+const NUMBER_RUN = /\+?\(?\d[\d\s().-]{5,}\d/g;
+const PHONE_MIN_DIGITS = 9;
+const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
+
+function hidePersonalInfo(text) {
+  return text
+    .replace(EMAIL, '[email hidden]')
+    .replace(NUMBER_RUN, (run) => (run.replace(/\D/g, '').length >= PHONE_MIN_DIGITS ? '[number hidden]' : run));
+}
+
+// Hide first, then cut, so the result is never longer than the limit.
+const cleanText = (text, max) => hidePersonalInfo(text.trim()).slice(0, max);
 
 // ---------------------------------------------------------------------------
 // Clean up whatever the browser sent. Never trust it.
@@ -35,7 +48,7 @@ function cleanRequest(body) {
   const messages = (Array.isArray(b.messages) ? b.messages : [])
     .filter((m) => m && ROLES.includes(m.role) && typeof m.text === 'string' && m.text.trim())
     .slice(-HISTORY)
-    .map((m) => ({ role: m.role, text: hideNumbers(m.text.trim().slice(0, MAX_TEXT)) }));
+    .map((m) => ({ role: m.role, text: cleanText(m.text.slice(0, MAX_BODY_BYTES), MAX_TEXT) }));
 
   const p = b.pet && typeof b.pet === 'object' ? b.pet : {};
   const pet = {
@@ -47,13 +60,15 @@ function cleanRequest(body) {
   const parentTasks = (Array.isArray(b.parentTasks) ? b.parentTasks : [])
     .filter((t) => t && typeof t.id === 'string' && typeof t.title === 'string')
     .slice(0, 10)
-    .map((t) => ({ id: t.id.slice(0, 60), title: hideNumbers(t.title.slice(0, 40)) }));
+    .map((t) => ({ id: t.id.slice(0, 60), title: cleanText(t.title, 40) }));
 
-  // Names only: anything with a digit in it isn't a name (and could be a phone number).
+  // Names only. Digits are removed (a name never needs them, and they could be a phone
+  // number), but the name keeps its place: contactNames[0] must stay the connected parent,
+  // the one the Call button dials.
   const contactNames = (Array.isArray(b.contactNames) ? b.contactNames : [])
-    .filter((n) => typeof n === 'string' && n.trim() && !/\d/.test(n))
+    .filter((n) => typeof n === 'string' && n.trim())
     .slice(0, 4)
-    .map((n) => n.trim().slice(0, 20));
+    .map((n) => hidePersonalInfo(n).replace(/\[[a-z ]+hidden\]|[\d+]/g, '').trim().slice(0, 20) || 'your grown-up');
 
   return { messages, pet, parentTasks, contactNames };
 }

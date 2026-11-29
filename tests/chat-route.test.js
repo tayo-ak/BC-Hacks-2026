@@ -17,6 +17,7 @@ vi.mock('openai', () => ({
 
 const { POST } = await import('@/app/api/chat/route');
 
+// A fake test number (555 numbers aren't real).
 const PHONE = '+16045550101';
 
 // --- helpers -----------------------------------------------------------------
@@ -29,7 +30,12 @@ function request(body, { raw, headers = {} } = {}) {
   });
 }
 
-/** Calls the route and checks the answer always matches the contract. */
+/**
+ * Calls the route and returns the JSON answer.
+ * It ALSO checks every answer against the contract (status 200, exactly the 4 keys,
+ * a non-empty reply, a real mood that isn't 'talking', activityId string|null,
+ * suggestCall boolean), so any test whose reply breaks the contract fails here.
+ */
 async function chat(body, options) {
   const res = await POST(request(body, options));
   expect(res.status).toBe(200);
@@ -161,11 +167,16 @@ describe('bad input always gets a 200 with a valid reply', () => {
     await chat(null, { raw: JSON.stringify({ messages: [user('x'.repeat(40_000))] }) });
     expect(openai.create).not.toHaveBeenCalled();
   });
+
+  it('a huge Content-Length header is refused before reading the body', async () => {
+    await chat({ messages: [user('hi')] }, { headers: { 'Content-Length': '999999' } });
+    expect(openai.create).not.toHaveBeenCalled();
+  });
 });
 
 // --- privacy -------------------------------------------------------------------
 
-describe('phone numbers never reach OpenAI', () => {
+describe('personal details never reach OpenAI', () => {
   it('ignores contacts / phone fields and phone-like contact names', async () => {
     await chat({
       messages: [user('hi')],
@@ -178,11 +189,49 @@ describe('phone numbers never reach OpenAI', () => {
     expect(sent).not.toMatch(/\d{7,}/);
   });
 
-  it('hides a phone number the child types', async () => {
-    await chat({ messages: [user('my number is 604-555-0101 call me'), user(`or ${PHONE}`)] });
+  it('a contact name keeps its place when digits are removed (Call dials contactNames[0])', async () => {
+    await chat({ messages: [user('hi')], contactNames: ['Mum2', 'Dad'] });
+    expect(systemPrompt()).toContain('Want to call Mum?');
+    await chat({ messages: [user('hi')], contactNames: [PHONE, 'Dad'] });
+    expect(systemPrompt()).toContain('Want to call your grown-up?');
+    expect(systemPrompt()).not.toContain('Dad');
+  });
+
+  it.each([
+    ['my number is 604-555-0101 call me', /604.?555.?0101/],
+    [`or ${PHONE} call me`, /6045550101/],
+    ['ring (604) 555-0101 call me', /604|0101|\(/],
+    ['6 0 4 5 5 5 0 1 0 1 call me', /6 0 4 5/],
+    ['my email is kid.name@example.com call me', /example\.com|kid\.name/],
+  ])('hides it in a child message: %s', async (text, leaked) => {
+    await chat({ messages: [user(text)] });
+    const sentText = sentToAi().messages.at(-1).content;
+    expect(sentText).not.toMatch(leaked);
+    expect(sentText).toContain('hidden]');
+    expect(sentText).toContain('call me');
+  });
+
+  it.each(['I scored 10 - 12 in football', 'I counted 1 2 3 4 5 6 7 8', 'my birthday is 2017-05-12', "it's 3:30", '2 + 2 = 4', "I'm 8", 'what is 100 - 200'])(
+    'leaves normal numbers alone: %s',
+    async (text) => {
+      await chat({ messages: [user(text)] });
+      expect(sentToAi().messages.at(-1).content).toBe(text);
+    },
+  );
+
+  it('also hides them in Lumo messages and parent-task titles', async () => {
+    await chat({
+      messages: [user('hi'), pet(`Call ${PHONE}!`), user('ok')],
+      parentTasks: [{ id: 'parent-1', title: 'Ring Gran 604 555 0101' }],
+    });
     const sent = JSON.stringify(sentToAi());
     expect(sent).not.toMatch(/604.?555.?0101/);
-    expect(sent).toContain('call me');
+    expect(sent).not.toContain('6045550101');
+  });
+
+  it('hiding never makes a message longer than 300 characters', async () => {
+    await chat({ messages: [user(`${'a'.repeat(290)} 604-555-0101 ${'b'.repeat(50)}`)] });
+    expect(sentToAi().messages.at(-1).content.length).toBeLessThanOrEqual(300);
   });
 });
 
@@ -205,6 +254,25 @@ describe('fallback without calling OpenAI', () => {
     await chat({ messages: [pet('Hi!')] });
     expect(openai.create).not.toHaveBeenCalled();
   });
+
+  // The demo script must work even with no key / no Wi-Fi.
+  it.each([
+    ['Tell me a joke', (r) => expect(r.reply).toContain('?')],
+    ["I'm bored", (r) => expect(r.activityId).toBe('cloud-float')],
+    ['Hi! How are you?', (r) => expect(r.reply).toMatch(/^Hi!/)],
+    [
+      'I feel sad',
+      (r) => {
+        expect(r).toMatchObject({ suggestCall: true, emotion: 'sad' });
+        expect(r.reply).toContain('Mum');
+      },
+    ],
+  ])('demo script without a key: %s', async (text, check) => {
+    delete process.env.OPENAI_API_KEY;
+    const data = await chat({ messages: [user(text)], contactNames: ['Mum'] });
+    check(data);
+    expect(openai.create).not.toHaveBeenCalled();
+  });
 });
 
 // --- the AI's answer ----------------------------------------------------------
@@ -220,6 +288,20 @@ describe("checking the AI's answer", () => {
     expect(call.response_format).toEqual({ type: 'json_object' });
     expect(call.max_completion_tokens).toBeLessThanOrEqual(200);
     expect(openai.options.at(-1)).toMatchObject({ timeout: 8000, maxRetries: 0 });
+  });
+
+  it('sends a multi-turn conversation in order (pet → assistant, user → user)', async () => {
+    await chat({ messages: [user('hi'), pet('Hello!'), user('tell me about clouds'), pet('They are fluffy!'), user('more please')] });
+    const sent = sentToAi().messages;
+    expect(sent.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user', 'assistant', 'user']);
+    expect(sent.at(-1).content).toBe('more please');
+  });
+
+  it('still calls the AI when the last message is from Lumo (and checks the older child message)', async () => {
+    aiReturns({ ...validAi, suggestCall: false });
+    const data = await chat({ messages: [user('I feel scared'), pet('Oh no, I am here.')] });
+    expect(openai.create).toHaveBeenCalledTimes(1);
+    expect(data.suggestCall).toBe(true); // safety net used the latest *child* message
   });
 
   it('uses OPENAI_MODEL when set', async () => {
