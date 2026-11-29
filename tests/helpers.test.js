@@ -1,7 +1,7 @@
 // Unit tests for the helpers in lib/contract.js and lib/activities.js.
 
 import { describe, it, expect } from 'vitest';
-import { clampStat, isMood, MOODS, STAT_MIN, STAT_MAX } from '@/lib/contract';
+import { clampStat, isMood, toAnswerMood, ANSWER_MOODS, MOODS, STAT_MIN, STAT_MAX } from '@/lib/contract';
 import { getActivityById, pickActivity, GAME_ACTIVITIES } from '@/lib/activities';
 
 describe('clampStat', () => {
@@ -29,6 +29,16 @@ describe('isMood', () => {
     expect(isMood('angry')).toBe(false);
     expect(isMood(undefined)).toBe(false);
     expect(isMood(null)).toBe(false);
+  });
+});
+
+describe('toAnswerMood', () => {
+  it("keeps real answer moods, never 'talking', and falls back to 'happy'", () => {
+    for (const mood of ANSWER_MOODS) expect(toAnswerMood(mood)).toBe(mood);
+    expect(ANSWER_MOODS).not.toContain('talking');
+    expect(toAnswerMood('talking')).toBe('happy');
+    expect(toAnswerMood('angry')).toBe('happy');
+    expect(toAnswerMood(undefined)).toBe('happy');
   });
 });
 

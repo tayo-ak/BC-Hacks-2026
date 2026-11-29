@@ -1,0 +1,192 @@
+/* Pet tab styles: used by PetTab.jsx and everything in ./pet/.
+   Sizes use cqw (relative to the Screen container) so everything
+   scales with the screen on laptop and phone. */
+
+/* ---------- Pet tab ---------- */
+/* Bars at the top, pet in the middle, Call at the bottom (design reference). */
+.petTab {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 2cqw;
+  padding: 3.5cqw 4.5cqw 3cqw;
+}
+
+/* label | bar | number, lined up across both rows */
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 3cqw;
+  row-gap: 2.4cqw;
+}
+
+.stat {
+  display: contents;
+}
+
+.statLabel {
+  font-size: 3.6cqw;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.15em;
+}
+
+.statValue {
+  min-width: 2.5ch;
+  font-size: 3.4cqw;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-align: right;
+}
+
+.bar {
+  height: 4.6cqw;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--cream);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  transition: width 400ms steps(8);
+}
+
+/* Below LOW_STAT: the bar pulses red (animation beats the inline fill colour) */
+.low .barFill {
+  animation: lowPulse 1s steps(1) infinite;
+}
+
+.low .bar {
+  animation: lowBorder 1s steps(1) infinite;
+}
+
+@keyframes lowPulse {
+  0% { background: var(--soft-alert); }
+  50% { background: transparent; }
+}
+
+@keyframes lowBorder {
+  0% { border-color: var(--soft-alert); }
+  50% { border-color: var(--outline); }
+}
+
+.petStage {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bounce {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: bounce 1.2s steps(2, jump-none) infinite alternate;
+}
+
+.pixelPet,
+.sprite {
+  height: 100%;
+  max-height: 26cqw;
+  width: auto;
+  aspect-ratio: 12 / 11;
+}
+
+.sprite {
+  aspect-ratio: 1;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pxOutline {
+  fill: var(--plum-ink);
+}
+
+.pxBody {
+  fill: var(--cotton-candy);
+}
+
+.pxCheek {
+  fill: var(--soft-alert);
+}
+
+@keyframes bounce {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-2.5cqw);
+  }
+}
+
+/* Call the connected parent */
+.callRow {
+  display: flex;
+  justify-content: center;
+  min-height: max(32px, 9cqw); /* keeps the layout steady if no parent is set up */
+}
+
+.call {
+  min-height: max(32px, 9cqw); /* tap target: this is the safety button */
+  display: inline-flex;
+  align-items: center;
+  gap: 1.8cqw;
+  padding: 1.4cqw 5cqw;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--lavender);
+  color: var(--plum-ink);
+  font-size: 3.6cqw;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.call:active {
+  transform: translateY(2px);
+}
+
+.call:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: 3px;
+}
+
+.callIcon {
+  width: 4.4cqw;
+  height: 4.4cqw;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+/* The pet thinks the child might want a grown-up: gently draw attention */
+.callSuggested {
+  animation: callPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes callPulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--soft-alert); }
+  50% { box-shadow: 0 0 0 1.2cqw color-mix(in srgb, var(--soft-alert) 35%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bounce,
+  .callSuggested {
+    animation: none;
+  }
+  .low .barFill {
+    animation: none;
+    background: var(--soft-alert) !important;
+  }
+  .low .bar {
+    animation: none;
+  }
+}

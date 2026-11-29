@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-// Tests for lib/useSpeech.js and the Chat tab's "Hold to talk", using a FAKE
+// Tests for lib/useSpeech.js AND the Chat tab's "Hold to talk" (ChatTab +
+// components/tabs/chat/: useHoldToTalk, MessageList, TalkButton), using a FAKE
 // speech engine (real speech recognition needs Chrome + a microphone).
+// The Chat tab tests are in the 'Chat tab: Hold to talk' block below.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, render, screen, fireEvent, act, cleanup } from '@testing-library/react';
+import { renderHook, render, screen, fireEvent, act } from '@testing-library/react';
 import useSpeech from '@/lib/useSpeech';
 import ChatTab from '@/components/tabs/ChatTab';
 
@@ -52,7 +54,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup(); // remove anything rendered (no Vitest globals, so it isn't automatic)
   delete window.SpeechRecognition;
   delete window.webkitSpeechRecognition;
   vi.useRealTimers();
@@ -249,20 +250,7 @@ describe('useSpeech: robustness', () => {
 
 describe('Chat tab: Hold to talk', () => {
   beforeEach(() => {
-    // jsdom doesn't have these browser features.
-    window.ResizeObserver = class {
-      observe() {}
-      disconnect() {}
-    };
-    window.matchMedia = () => ({ matches: false });
-    Element.prototype.scrollTo = function scrollTo() {};
-    // jsdom has no PointerEvent: a minimal one (a MouseEvent with a pointerId).
-    window.PointerEvent ??= class PointerEvent extends MouseEvent {
-      constructor(type, init = {}) {
-        super(type, init);
-        this.pointerId = init.pointerId ?? 1;
-      }
-    };
+    // (jsdom stand-ins like ResizeObserver and PointerEvent come from tests/setup.js)
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); // so we can "hold" for a while
   });
 
