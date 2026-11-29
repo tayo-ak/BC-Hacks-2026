@@ -223,7 +223,7 @@
   padding: 16px;
   border: 4px solid var(--outline);
   border-radius: 20px;
-  background: var(--mint);
+  background: var(--butter); /* #ffe9a8 */
 }
 
 .cardHead {
