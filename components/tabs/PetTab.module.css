@@ -153,6 +153,15 @@
   image-rendering: pixelated;
 }
 
+/* Sharp pixels: the 32×32 sprite is shown at a whole multiple of 32px (64, 96, …),
+   so every sprite pixel is the same size. Older browsers keep the size above. */
+@supports (height: round(down, 10px, 1px)) {
+  .sprite {
+    height: max(32px, round(down, 100%, 32px));
+    max-height: none;
+  }
+}
+
 .pxOutline {
   fill: var(--plum-ink);
 }

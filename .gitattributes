@@ -1,0 +1,2 @@
+# Sprite grids are read line by line: keep LF endings on every OS
+scripts/sprites/grids/*.txt text eol=lf
