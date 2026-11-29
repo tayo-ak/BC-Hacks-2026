@@ -73,10 +73,31 @@
 }
 
 .petStage {
+  position: relative;
   min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Mood badge: top-right of the pet area */
+.moodBadge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0.6cqw 2cqw;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--cream);
+  font-size: 3.2cqw;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
+}
+
+/* Napping: the pet stops bouncing */
+.still {
+  animation: none !important;
 }
 
 .bounce {

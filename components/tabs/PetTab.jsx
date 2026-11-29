@@ -8,6 +8,17 @@ import PixelPet from './pet/PixelPet';
 import useSprite from './pet/useSprite';
 import styles from './PetTab.module.css';
 
+// A short, visible sign of the pet's mood (the placeholder pet looks the same in
+// every mood until the designer's sprites arrive).
+const MOOD_BADGE = {
+  happy: null,
+  excited: '✨ Yay!',
+  sleepy: '💤 Zzz',
+  hungry: '🍎 Hungry',
+  sad: '💧 Sad',
+  talking: '💬 …',
+};
+
 /**
  * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
  * Feed / Nap / Play are the device's physical buttons, so they're not on this screen.
@@ -47,10 +58,15 @@ export default function PetTab({ pet, contacts = [], suggestCall = false }) {
       </div>
 
       <div className={styles.petStage}>
-        <div className={styles.bounce}>
+        {MOOD_BADGE[pet.mood] && (
+          <span className={styles.moodBadge} aria-hidden="true">
+            {MOOD_BADGE[pet.mood]}
+          </span>
+        )}
+        <div className={`${styles.bounce} ${pet.mood === 'sleepy' ? styles.still : ''}`} role="img" aria-label={`${pet.name} is ${pet.mood}`}>
           {sprite ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img className={styles.sprite} src={sprite} alt={`${pet.name} is ${pet.mood}`} />
+            <img className={styles.sprite} src={sprite} alt="" />
           ) : (
             <PixelPet />
           )}

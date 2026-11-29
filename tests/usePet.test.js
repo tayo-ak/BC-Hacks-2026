@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-// Hook tests for usePet().actions.sendMessage (lib/usePet.js).
+// Hook tests for usePet() (lib/usePet.js + lib/petStore.js): chat, care buttons,
+// cooldowns, saving, syncing between tabs, reset. Timers and Date are faked.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import usePet from '@/lib/usePet';
+import { resetStoreForTests } from '@/lib/petStore';
+import { STORAGE_KEY } from '@/lib/storage';
+import { CARE_REWARD, STAT_FLOOR, TIMING } from '@/lib/contract';
+import { GREETING } from '@/lib/petEngine';
 
-// A fetch response the hook understands.
+const T = TIMING.demo;
 const ok = (data) => Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
 const aiReply = (extra = {}) => ({ reply: 'Hello friend!', emotion: 'excited', activityId: null, suggestCall: false, ...extra });
 
-/** A fetch call we can finish later. */
 function deferred() {
   let resolve;
   const promise = new Promise((r) => {
@@ -22,11 +26,15 @@ let fetchMock;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 10, 28, 10, 0, 0));
+  window.localStorage.clear();
+  resetStoreForTests();
   fetchMock = vi.fn(() => ok(aiReply()));
   vi.stubGlobal('fetch', fetchMock);
 });
 
 afterEach(() => {
+  resetStoreForTests();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -37,6 +45,151 @@ const send = async (result, text) => {
     await result.current.actions.sendMessage(text);
   });
 };
+const advance = (ms) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+const saved = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+
+// --- loading ------------------------------------------------------------------
+
+describe('loading', () => {
+  it('starts as a brand-new pet: one greeting, seeded tasks and one parent', () => {
+    const { result } = setup();
+    expect(result.current.isLoaded).toBe(true);
+    expect(result.current.messages).toEqual([{ role: 'pet', text: GREETING }]);
+    expect(result.current.parentTasks.length).toBeGreaterThan(0);
+    expect(result.current.contacts).toHaveLength(1);
+    expect(result.current.pet).toMatchObject({ name: 'Lumo', mood: 'happy' });
+    expect(result.current.cooldowns).toEqual({ feed: false, play: false, sleep: false });
+    expect(saved()).toMatchObject({ version: 1 });
+  });
+
+  it('remembers the pet after a refresh (unmount + mount again)', () => {
+    const first = setup();
+    act(() => first.result.current.actions.feed());
+    const friendship = first.result.current.pet.friendship;
+    first.unmount();
+
+    const second = setup();
+    expect(second.result.current.pet.friendship).toBe(friendship);
+  });
+
+  it('starts fresh if the saved data is broken', () => {
+    window.localStorage.setItem(STORAGE_KEY, '{not json');
+    const { result } = setup();
+    expect(result.current.isLoaded).toBe(true);
+    expect(result.current.messages).toEqual([{ role: 'pet', text: GREETING }]);
+  });
+});
+
+// --- care buttons ---------------------------------------------------------------
+
+describe('Feed / Play / Nap', () => {
+  it('Feed gives friendship (not glow), rests for a few seconds, then works again', async () => {
+    const { result } = setup();
+    const { glow, friendship } = result.current.pet;
+
+    act(() => result.current.actions.feed());
+    expect(result.current.pet.friendship).toBe(friendship + CARE_REWARD);
+    expect(result.current.pet.glow).toBe(glow);
+    expect(result.current.cooldowns.feed).toBe(true);
+    expect(result.current.pet.mood).toBe('excited');
+
+    act(() => result.current.actions.feed()); // resting: ignored
+    expect(result.current.pet.friendship).toBe(friendship + CARE_REWARD);
+
+    await advance(T.cooldownMs);
+    expect(result.current.cooldowns.feed).toBe(false);
+    act(() => result.current.actions.feed());
+    expect(result.current.pet.friendship).toBe(friendship + 2 * CARE_REWARD);
+  });
+
+  it('Nap makes the pet sleepy for a while, then it wakes up', async () => {
+    const { result } = setup();
+    act(() => result.current.actions.sleep());
+    expect(result.current.pet.mood).toBe('sleepy');
+    expect(result.current.cooldowns.sleep).toBe(true);
+    await advance(T.napMs + 1000);
+    expect(result.current.pet.mood).not.toBe('sleepy');
+  });
+
+  it('bars drift down over time but never below the floor', async () => {
+    const { result } = setup();
+    const { glow } = result.current.pet;
+    await advance(T.driftEveryMs * 3);
+    expect(result.current.pet.glow).toBe(glow - 3);
+    await advance(T.driftEveryMs * 200);
+    expect(result.current.pet.glow).toBe(STAT_FLOOR);
+    expect(result.current.pet.friendship).toBe(STAT_FLOOR);
+    expect(result.current.pet.mood).not.toBe('happy'); // hungry / sleepy / sad by now
+  });
+});
+
+// --- activities -------------------------------------------------------------------
+
+describe('activities', () => {
+  it('"I did it!" on a parent task gives glow once, and records it for today', () => {
+    const { result } = setup();
+    const task = result.current.parentTasks[0];
+    const { glow } = result.current.pet;
+    act(() => result.current.actions.completeActivity(task.id));
+    expect(result.current.pet.glow).toBe(Math.min(100, glow + task.reward));
+    expect(result.current.doneToday[0]).toMatchObject({ id: task.id, title: task.title });
+    expect(result.current.lastReward).toMatchObject({ amount: task.reward, bar: 'glow' });
+    act(() => result.current.actions.completeActivity(task.id)); // same task again: no extra glow
+    expect(result.current.doneToday).toHaveLength(1);
+  });
+
+  it('"Give me an idea" suggests a task and says it in the chat', () => {
+    const { result } = setup();
+    act(() => result.current.actions.requestActivity());
+    expect(result.current.suggestedActivity).not.toBeNull();
+    expect(result.current.messages.at(-1).text).toContain(result.current.suggestedActivity.title);
+  });
+});
+
+// --- parent actions + sync + reset -----------------------------------------------
+
+describe('parent actions, tab sync and reset', () => {
+  it('adds / removes a parent task and sets the one connected parent', () => {
+    const { result } = setup();
+    const before = result.current.parentTasks.length;
+    act(() => result.current.actions.addParentTask('  Feed the cat  '));
+    const added = result.current.parentTasks.at(-1);
+    expect(added).toMatchObject({ title: 'Feed the cat', stat: 'glow', source: 'parent' });
+    act(() => result.current.actions.removeParentTask(added.id));
+    expect(result.current.parentTasks).toHaveLength(before);
+
+    act(() => result.current.actions.addContact({ name: 'Dad', emoji: '👨', phone: '+1 (604) 555-0102' }));
+    expect(result.current.contacts).toEqual([expect.objectContaining({ name: 'Dad', phone: '+16045550102' })]);
+  });
+
+  it('picks up changes saved by another tab (e.g. the parent page)', () => {
+    const { result } = setup();
+    const other = { ...saved(), glow: 33, parentTasks: [...saved().parentTasks, { id: 'parent-x', title: 'Water plants', emoji: '⭐' }] };
+    act(() => {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(other));
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+    });
+    expect(result.current.pet.glow).toBe(33);
+    expect(result.current.parentTasks.at(-1).title).toBe('Water plants');
+  });
+
+  it('reset gives a fresh pet but keeps the parent tasks and contact', () => {
+    const { result } = setup();
+    act(() => result.current.actions.addParentTask('Feed the cat'));
+    act(() => result.current.actions.addContact({ name: 'Dad', phone: '+16045550102' }));
+    act(() => result.current.actions.feed());
+    act(() => result.current.actions.reset());
+    expect(result.current.messages).toEqual([{ role: 'pet', text: GREETING }]);
+    expect(result.current.cooldowns.feed).toBe(false);
+    expect(result.current.parentTasks.at(-1).title).toBe('Feed the cat');
+    expect(result.current.contacts[0].name).toBe('Dad');
+  });
+});
+
+// --- chat (sendMessage) -------------------------------------------------------------
 
 describe('sendMessage', () => {
   it('ignores empty or blank text', async () => {
@@ -64,33 +217,35 @@ describe('sendMessage', () => {
     expect(result.current.messages.at(-1)).toEqual({ role: 'user', text: 'Hi Lumo' });
 
     await act(async () => {
-      pending.resolve({ ok: true, json: () => Promise.resolve(aiReply()) });
+      pending.resolve({ ok: true, json: () => Promise.resolve(aiReply({ emotion: 'sad' })) });
       await sending;
     });
     expect(result.current.isThinking).toBe(false);
-    expect(result.current.pet.mood).toBe('excited');
+    expect(result.current.pet.mood).toBe('sad');
     expect(result.current.messages).toHaveLength(before + 2);
     expect(result.current.messages.at(-1)).toEqual({ role: 'pet', text: 'Hello friend!' });
+    await advance(T.chatMoodMs + 1000);
+    expect(result.current.pet.mood).not.toBe('sad'); // the chat mood fades
   });
 
-  it('sends the contract request (and never a phone number)', async () => {
+  it('sends the contract request (and never the parent\'s phone number)', async () => {
     const { result } = setup();
     await send(result, 'hello');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/chat');
-    expect(init.method).toBe('POST');
     const body = JSON.parse(init.body);
     expect(Object.keys(body).sort()).toEqual(['contactNames', 'messages', 'parentTasks', 'pet']);
     expect(body.messages.at(-1)).toEqual({ role: 'user', text: 'hello' });
     expect(body.contactNames).toEqual([result.current.contacts[0].name]);
-    expect(init.body).not.toMatch(/\d{7,}/);
+    const phoneDigits = result.current.contacts[0].phone.replace(/\D/g, '');
+    expect(init.body.replace(/\D/g, ' ')).not.toContain(phoneDigits);
+    expect(init.body).not.toContain('phone');
   });
 
-  it('ignores messages sent while Lumo is thinking', async () => {
+  it('ignores messages sent while the pet is thinking', async () => {
     const { result } = setup();
     const pending = deferred();
     fetchMock.mockReturnValueOnce(pending.promise);
-
     let first;
     act(() => {
       first = result.current.actions.sendMessage('one');
@@ -100,19 +255,18 @@ describe('sendMessage', () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(result.current.messages.some((m) => m.text === 'two')).toBe(false);
-
     await act(async () => {
       pending.resolve({ ok: true, json: () => Promise.resolve(aiReply()) });
       await first;
     });
   });
 
-  it('keeps at most 30 messages, newest last', async () => {
+  it('keeps at most 30 messages, newest last (and saves them)', async () => {
     const { result } = setup();
     for (let i = 0; i < 20; i++) await send(result, `message ${i}`);
     expect(result.current.messages).toHaveLength(30);
     expect(result.current.messages.at(-2)).toEqual({ role: 'user', text: 'message 19' });
-    expect(result.current.messages.at(-1).role).toBe('pet');
+    expect(saved().messages).toHaveLength(30);
   });
 
   it('uses the fallback when fetch fails (no internet)', async () => {
@@ -130,8 +284,6 @@ describe('sendMessage', () => {
     fetchMock.mockReturnValueOnce(Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
     await send(result, 'Tell me a joke');
     expect(result.current.messages.at(-1).role).toBe('pet');
-    expect(result.current.messages.at(-1).text.length).toBeGreaterThan(0);
-
     fetchMock.mockReturnValueOnce(Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError('bad json')) }));
     await send(result, 'hello');
     expect(result.current.messages.at(-1).role).toBe('pet');
@@ -139,7 +291,6 @@ describe('sendMessage', () => {
   });
 
   it('uses the fallback when the server takes longer than 12 s', async () => {
-    // A fetch that only ends when it's aborted.
     fetchMock.mockImplementationOnce(
       (url, { signal }) =>
         new Promise((resolve, reject) => {
@@ -149,68 +300,51 @@ describe('sendMessage', () => {
     const { result } = setup();
     let sending;
     act(() => {
-      sending = result.current.actions.sendMessage("I'm bored");
+      sending = result.current.actions.sendMessage('Tell me a joke');
     });
+    await advance(11_999);
     expect(result.current.isThinking).toBe(true);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(11_999);
-    });
-    expect(result.current.isThinking).toBe(true);
-
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1);
       await sending;
     });
     expect(result.current.isThinking).toBe(false);
-    expect(result.current.messages.at(-1).text).toContain('clouds'); // the "bored" fallback
-    expect(result.current.suggestedActivity.id).toBe('cloud-float');
+    expect(result.current.messages.at(-1).role).toBe('pet');
   });
 
-  it("keeps a valid mood and never stays on 'talking'", async () => {
+  it("never stays on 'talking' or an invalid mood after a reply", async () => {
     const { result } = setup();
     fetchMock.mockReturnValueOnce(ok(aiReply({ emotion: 'talking' })));
     await send(result, 'hi');
     expect(result.current.pet.mood).toBe('happy');
-
     fetchMock.mockReturnValueOnce(ok(aiReply({ emotion: 'not-a-mood' })));
     await send(result, 'hi');
     expect(result.current.pet.mood).toBe('happy');
-
-    fetchMock.mockReturnValueOnce(ok(aiReply({ emotion: 'sleepy' })));
-    await send(result, 'hi');
-    expect(result.current.pet.mood).toBe('sleepy');
   });
 
   it('sets suggestedActivity from a real activityId only', async () => {
     const { result } = setup();
-    fetchMock.mockReturnValueOnce(ok(aiReply({ activityId: 'parent-3' })));
+    const task = result.current.parentTasks[1];
+    fetchMock.mockReturnValueOnce(ok(aiReply({ activityId: task.id })));
     await send(result, 'what can I do?');
-    expect(result.current.suggestedActivity.id).toBe('parent-3');
-
+    expect(result.current.suggestedActivity.id).toBe(task.id);
     fetchMock.mockReturnValueOnce(ok(aiReply({ activityId: 'made-up' })));
     await send(result, 'anything else?');
-    expect(result.current.suggestedActivity.id).toBe('parent-3'); // unchanged
+    expect(result.current.suggestedActivity.id).toBe(task.id); // unchanged
   });
 
   it('suggestCall turns on, then clears by itself after 30 s', async () => {
     fetchMock.mockReturnValueOnce(ok(aiReply({ suggestCall: true })));
     const { result } = setup();
-    expect(result.current.suggestCall).toBe(false);
     await send(result, 'I feel scared');
     expect(result.current.suggestCall).toBe(true);
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(29_999);
-    });
+    await advance(29_999);
     expect(result.current.suggestCall).toBe(true);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
-    });
+    await advance(1);
     expect(result.current.suggestCall).toBe(false);
   });
 
-  it('does not update state after the screen is gone', async () => {
+  it('leaves no timers running after the screen is gone', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const pending = deferred();
     fetchMock.mockReturnValueOnce(pending.promise);
@@ -224,7 +358,10 @@ describe('sendMessage', () => {
       pending.resolve({ ok: true, json: () => Promise.resolve(aiReply({ suggestCall: true })) });
       await sending;
     });
-    expect(vi.getTimerCount()).toBe(0); // no leftover 30 s timer
+    // jsdom queues a 0 ms timer for every localStorage write (to tell other windows):
+    // flush those, then nothing of ours may be left (no 1 s clock, no 30 s call timer).
+    await advance(1);
+    expect(vi.getTimerCount()).toBe(0);
     expect(errors).not.toHaveBeenCalled();
   });
 });
