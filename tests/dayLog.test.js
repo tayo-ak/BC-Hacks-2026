@@ -5,11 +5,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   DAY_LOG_KEY,
   MAX_ALERTS,
+  addAlert,
   MAX_TOPICS,
   clearToday,
   emptyLog,
   loadLog,
   record,
+  recordCall,
   recordChat,
   resetDayLogForTests,
   sanitizeLog,
@@ -94,6 +96,22 @@ describe('saving', () => {
     const saved = window.localStorage.getItem(DAY_LOG_KEY);
     expect(JSON.parse(saved)).toEqual({ day: dayKey(MORNING), topics: ['feelings'], moods: { sad: 1 }, alerts: [{ category: 'upset', at: MORNING }] });
     expect(saved).not.toMatch(/because|sorry/);
+  });
+
+  it('recordCall adds a "called" alert (time only), newest first, next to chat concerns', () => {
+    recordChat({ concern: 'upset' }, MORNING);
+    recordCall(MORNING + 1000);
+    expect(loadLog(MORNING + 1000).alerts).toEqual([
+      { category: 'called', at: MORNING + 1000 },
+      { category: 'upset', at: MORNING },
+    ]);
+  });
+
+  it('"called" survives loading; a chat reply can never add it (it isn\'t a concern)', () => {
+    window.localStorage.setItem(DAY_LOG_KEY, JSON.stringify({ day: dayKey(MORNING), alerts: [{ category: 'called', at: MORNING }, { category: 'party', at: MORNING }] }));
+    expect(loadLog(MORNING).alerts).toEqual([{ category: 'called', at: MORNING }]);
+    expect(record(today(), { concern: 'called' }, MORNING).alerts).toEqual([]);
+    expect(addAlert(today(), 'nope', MORNING).alerts).toEqual([]);
   });
 
   it('clearToday empties it, and broken storage never throws', () => {

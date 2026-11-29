@@ -4,6 +4,7 @@
 // Used by the Chat and Games tabs. Only spans + a button, so it can sit inside a <p>.
 
 import { OUT_OF_GLOW_TEXT } from '@/lib/contract';
+import { recordCall } from '@/lib/dayLog';
 import styles from './OutOfGlow.module.css';
 
 /**
@@ -34,7 +35,7 @@ export default function OutOfGlow({ onTabChange, compact = false, callContact = 
             </button>
           )}
           {callContact && (
-            <a className={styles.call} href={`tel:${callContact.phone}`} aria-label={`Call ${callContact.name}`}>
+            <a className={styles.call} href={`tel:${callContact.phone}`} aria-label={`Call ${callContact.name}`} onClick={() => recordCall()}>
               📞 Call
             </a>
           )}
