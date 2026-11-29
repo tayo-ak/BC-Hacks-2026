@@ -189,6 +189,62 @@ describe('useSpeech', () => {
   });
 });
 
+
+describe('useSpeech: robustness', () => {
+  it('joins results with spaces even if the browser does not add them', () => {
+    const { result } = renderHook(() => useSpeech({ onFinal: vi.fn() }));
+    act(() => result.current.start());
+    act(() => engine().hear('I like', 'cats', '  a lot '));
+    expect(result.current.interim).toBe('I like cats a lot');
+  });
+
+  it('a final result arriving after release (before end) is still sent', async () => {
+    const onFinal = vi.fn();
+    const { result } = renderHook(() => useSpeech({ onFinal }));
+    act(() => result.current.start());
+    act(() => engine().hear('tell me'));
+    engine().stop = function stop() {
+      this.stopped = true; // real Chrome: final result first, then end
+    };
+    act(() => result.current.stop());
+    act(() => engine().hear('tell me', 'a joke'));
+    act(() => engine().onend());
+    expect(onFinal).toHaveBeenCalledWith('tell me a joke');
+  });
+
+  it('if the browser never ends after release, a safety timer sends what was heard', async () => {
+    vi.useFakeTimers();
+    const onFinal = vi.fn();
+    const { result } = renderHook(() => useSpeech({ onFinal }));
+    act(() => result.current.start());
+    act(() => engine().hear('hello'));
+    engine().stop = function stop() {}; // never fires onend
+    act(() => result.current.stop());
+    expect(result.current.listening).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(onFinal).toHaveBeenCalledWith('hello');
+    expect(result.current.listening).toBe(false);
+    expect(engine().aborted).toBe(true);
+  });
+
+  it('…and shows "failed" if nothing was heard', async () => {
+    vi.useFakeTimers();
+    const onFinal = vi.fn();
+    const { result } = renderHook(() => useSpeech({ onFinal }));
+    act(() => result.current.start());
+    engine().stop = function stop() {};
+    act(() => result.current.stop());
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(6000);
+    });
+    expect(onFinal).not.toHaveBeenCalled();
+    expect(result.current.error).toBe('failed');
+    expect(result.current.listening).toBe(false);
+  });
+});
+
 // --- the Chat tab -------------------------------------------------------------------
 
 describe('Chat tab: Hold to talk', () => {
@@ -200,20 +256,33 @@ describe('Chat tab: Hold to talk', () => {
     };
     window.matchMedia = () => ({ matches: false });
     Element.prototype.scrollTo = function scrollTo() {};
+    // jsdom has no PointerEvent: a minimal one (a MouseEvent with a pointerId).
+    window.PointerEvent ??= class PointerEvent extends MouseEvent {
+      constructor(type, init = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+      }
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); // so we can "hold" for a while
   });
 
-  const setup = () => {
+  const wait = (ms) => act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
+  const setup = (props = {}) => {
     const actions = { sendMessage: vi.fn() };
-    const view = render(<ChatTab messages={[{ role: 'pet', text: 'Hi!' }]} isThinking={false} actions={actions} />);
-    const talk = screen.getByRole('button', { name: /hold to talk|listening/i });
+    const view = render(<ChatTab messages={[{ role: 'pet', text: 'Hi!' }]} isThinking={false} actions={actions} {...props} />);
+    const talk = screen.getByRole('button', { name: 'Hold to talk' });
     const hold = () => fireEvent.keyDown(talk, { key: ' ' });
     const release = () => fireEvent.keyUp(talk, { key: ' ' });
     return { actions, talk, hold, release, ...view };
   };
 
   it('hold → listening + live preview bubble; release → sends the words', async () => {
-    const { actions, hold, release, container } = setup();
+    const { actions, talk, hold, release, container } = setup();
     hold();
+    expect(talk.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getAllByText('Listening...').length).toBeGreaterThan(0);
 
     act(() => engine().hear('I love dinosaurs'));
@@ -221,37 +290,114 @@ describe('Chat tab: Hold to talk', () => {
     expect(preview.className).toMatch(/previewBubble/);
     expect(actions.sendMessage).not.toHaveBeenCalled();
 
+    await wait(1500);
     release();
-    await flush();
+    await wait(0);
     expect(actions.sendMessage).toHaveBeenCalledWith('I love dinosaurs');
     expect(container.textContent).not.toContain('Listening...');
   });
 
-  it('nothing heard → "I didn\'t catch that, try again!", which goes away by itself', async () => {
-    vi.useFakeTimers();
+  it('works with a finger/mouse too (pointer down → up)', async () => {
+    const { actions, talk } = setup();
+    fireEvent.pointerDown(talk, { pointerId: 7, button: 0 });
+    act(() => engine().hear('hello Lumo'));
+    await wait(1200);
+    fireEvent.pointerUp(talk, { pointerId: 7, button: 0 });
+    fireEvent.lostPointerCapture(talk, { pointerId: 7 }); // browsers send this right after pointerup
+    await wait(0);
+    expect(actions.sendMessage).toHaveBeenCalledTimes(1);
+    expect(actions.sendMessage).toHaveBeenCalledWith('hello Lumo');
+  });
+
+  it('a cancelled touch (pointercancel) stops the mic and sends nothing', async () => {
+    const { actions, talk } = setup();
+    fireEvent.pointerDown(talk, { pointerId: 3, button: 0 });
+    act(() => engine().hear('half'));
+    await wait(1200);
+    fireEvent.pointerCancel(talk, { pointerId: 3 });
+    await wait(0);
+    expect(engine().aborted).toBe(true);
+    expect(actions.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('a quick tap teaches "keep holding" and sends nothing', async () => {
     const { actions, hold, release } = setup();
     hold();
+    act(() => engine().hear('he'));
+    await wait(200);
     release();
-    await flush();
+    await wait(0);
+    expect(actions.sendMessage).not.toHaveBeenCalled();
+    expect(engine().aborted).toBe(true);
+    expect(screen.getAllByText(/Keep holding the button while you talk/).length).toBeGreaterThan(0);
+    await wait(3000);
+    expect(screen.queryAllByText(/Keep holding the button/)).toHaveLength(0);
+  });
+
+  it('nothing heard → "I didn\'t catch that, try again!", which goes away by itself', async () => {
+    const { actions, hold, release } = setup();
+    hold();
+    await wait(1500);
+    release();
+    await wait(0);
     expect(screen.getAllByText("I didn't catch that, try again!").length).toBeGreaterThan(0);
     expect(actions.sendMessage).not.toHaveBeenCalled();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(3500);
-    });
+    await wait(3000);
     expect(screen.queryAllByText("I didn't catch that, try again!")).toHaveLength(0);
   });
 
-  it('not supported: friendly message, and the chips still work', () => {
+  it('the note is its own row, not on top of the messages', async () => {
+    const { hold, release, container } = setup();
+    hold();
+    await wait(1500);
+    release();
+    await wait(0);
+    const note = [...container.querySelectorAll('p')].find((p) => /catch that/.test(p.textContent));
+    expect(note).toBeTruthy();
+    expect(note.closest('[class*="messagesWrap"]')).toBeNull();
+  });
+
+  it('holding again before the last hold has finished is ignored (no dead hold)', async () => {
+    const { actions, talk, hold, release } = setup();
+    hold();
+    act(() => engine().hear('first'));
+    await wait(1200);
+    engine().stop = function stop() {
+      this.stopped = true; // Chrome hasn't sent "end" yet
+    };
+    release();
+    hold(); // child presses again straight away
+    expect(engines).toHaveLength(1); // no second session started
+    act(() => engine().onend());
+    expect(actions.sendMessage).toHaveBeenCalledWith('first');
+    release();
+    expect(talk.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('if the browser stops by itself mid-hold, the words are sent and the button stops looking pressed', async () => {
+    const { actions, talk, hold, release } = setup();
+    hold();
+    act(() => engine().hear('I like trains'));
+    act(() => engine().onend()); // e.g. Chrome's own time limit
+    expect(actions.sendMessage).toHaveBeenCalledWith('I like trains');
+    expect(talk.getAttribute('aria-pressed')).toBe('false');
+    await wait(1200);
+    release(); // releasing later is harmless
+    expect(actions.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it('not supported: friendly note that stays until the next press, and the chips still work', async () => {
     delete window.webkitSpeechRecognition;
     const { actions, hold } = setup();
     hold();
+    expect(screen.getAllByText(/Talking doesn't work in this browser/).length).toBeGreaterThan(0);
+    await wait(20000);
     expect(screen.getAllByText(/Talking doesn't work in this browser/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('button', { name: 'Tell me a joke' }));
     expect(actions.sendMessage).toHaveBeenCalledWith('Tell me a joke');
   });
 
-  it('mic permission denied: friendly message, nothing sent', () => {
+  it('mic permission denied: friendly note, nothing sent', () => {
     const { actions, hold } = setup();
     hold();
     act(() => engine().fail('not-allowed'));
@@ -263,8 +409,9 @@ describe('Chat tab: Hold to talk', () => {
     const { actions, talk, hold } = setup();
     hold();
     act(() => engine().hear('half'));
+    await wait(1200);
     fireEvent.blur(talk);
-    await flush();
+    await wait(0);
     expect(engine().aborted).toBe(true);
     expect(actions.sendMessage).not.toHaveBeenCalled();
   });
@@ -274,15 +421,14 @@ describe('Chat tab: Hold to talk', () => {
     hold();
     act(() => engine().hear('half'));
     unmount();
-    await flush();
+    await wait(0);
     expect(engine().aborted).toBe(true);
     expect(actions.sendMessage).not.toHaveBeenCalled();
   });
 
   it("can't start talking while Lumo is thinking", () => {
-    const actions = { sendMessage: vi.fn() };
-    render(<ChatTab messages={[]} isThinking actions={actions} />);
-    fireEvent.keyDown(screen.getByRole('button', { name: /hold to talk/i }), { key: ' ' });
+    const { hold } = setup({ isThinking: true });
+    hold();
     expect(engines).toHaveLength(0);
   });
 });
