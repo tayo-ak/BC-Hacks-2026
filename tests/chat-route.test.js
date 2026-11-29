@@ -353,8 +353,8 @@ describe("checking the AI's answer", () => {
     aiReturns({ ...validAi, activityId: 'catch-the-glow' });
     expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('catch-the-glow');
 
-    aiReturns({ ...validAi, activityId: 'cloud-float' }); // hidden game (#31) isn't accepted
-    expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBeNull();
+    aiReturns({ ...validAi, activityId: 'cloud-float' }); // the second game
+    expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('cloud-float');
 
     aiReturns({ ...validAi, activityId: 'parent-7' });
     expect((await chat({ messages: [user('hi')], parentTasks })).activityId).toBe('parent-7');

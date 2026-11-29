@@ -1,0 +1,32 @@
+/* Cloud Float. The screens (start / result / header / buttons) reuse
+   CatchTheGlow.module.css so both games look the same; this file is just the
+   canvas. Sizes use cqw (relative to the Screen container). */
+
+/* The canvas: as big as the space allows, always 4:3 */
+.stage {
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.canvas {
+  display: block;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 4 / 3;
+  border: 3px solid var(--outline);
+  border-radius: 1.5cqw;
+  background: var(--screen);
+  image-rendering: pixelated;
+  touch-action: none; /* taps float Lumo instead of scrolling or zooming */
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: 2px;
+}

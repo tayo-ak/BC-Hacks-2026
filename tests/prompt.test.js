@@ -37,7 +37,7 @@ describe('buildSystemPrompt', () => {
 
   it('lists the activities with their exact ids', () => {
     expect(prompt).toContain('"catch-the-glow"');
-    expect(prompt).not.toContain('cloud-float'); // hidden game isn't offered
+    expect(prompt).toContain('"cloud-float"'); // the second game
     expect(prompt).toContain('"parent-1": Brush your teeth');
   });
 

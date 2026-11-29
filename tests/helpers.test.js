@@ -50,7 +50,7 @@ const parentTasks = [
 describe('getActivityById', () => {
   it('finds built-in games and parent tasks', () => {
     expect(getActivityById('catch-the-glow').id).toBe('catch-the-glow');
-    expect(getActivityById('cloud-float')).toBeNull(); // hidden for now (#31)
+    expect(getActivityById('cloud-float')).toMatchObject({ game: 'cloud-float', stat: 'friendship' }); // the second game
     expect(getActivityById('parent-2', parentTasks).title).toBe('Tidy your room');
   });
 

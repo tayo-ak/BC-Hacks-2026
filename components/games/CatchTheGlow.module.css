@@ -181,3 +181,25 @@
     animation: none;
   }
 }
+
+/* "← Games": back to the game picker (shared with Cloud Float) */
+.back {
+  min-height: 32px;
+  padding: 0.6cqw 3cqw;
+  border: 2px solid var(--outline);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--plum-ink);
+  font-family: inherit;
+  font-size: max(12px, 3.2cqw);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.back:focus-visible {
+  outline: 3px dashed var(--outline);
+  outline-offset: 2px;
+}
