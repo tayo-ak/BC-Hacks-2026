@@ -10,6 +10,11 @@
   --soft-alert: #ff8a8a; /* big/bold text and small accents only, never small body text */
   --cream: #fff8ec;
 
+  /* Parent page (/parent) only */
+  --parent-bg: #fef7da;       /* page background */
+  --parent-title: #d2c2f8;    /* "Lumo - Parents" title box */
+  --parent-button: #d7e6a6;   /* main buttons (Lock, Add, Clear today's summary) */
+
   /* Roles */
   --page-bg: var(--cream);
   --device-body: var(--butter);

@@ -76,7 +76,7 @@ function TasksCard({ parentTasks, doneToday, actions }) {
             disabled={full}
             autoComplete="off"
           />
-          <button type="submit" className={styles.primaryButton} disabled={full || !title.trim()}>
+          <button type="submit" className={`${styles.primaryButton} ${styles.mainButton}`} disabled={full || !title.trim()}>
             Add
           </button>
         </div>
@@ -155,7 +155,7 @@ function TodayCard({ doneToday, log }) {
 
       <p className={styles.privacy}>Summaries only. The parent page never shows or sends you the chat.</p>
 
-      <button type="button" className={styles.plainButton} onClick={() => clearToday()}>
+      <button type="button" className={`${styles.plainButton} ${styles.mainButton}`} onClick={() => clearToday()}>
         Clear today&apos;s summary
       </button>
     </section>
@@ -168,8 +168,8 @@ export default function Dashboard({ petState, log, onLock }) {
   return (
     <div className={styles.dashboard}>
       <header className={styles.header}>
-        <h1>Lumo · Grown-ups</h1>
-        <button type="button" className={styles.lockButton} onClick={onLock}>
+        <h1>Lumo - Parents</h1>
+        <button type="button" className={`${styles.lockButton} ${styles.mainButton}`} onClick={onLock}>
           🔒 Lock
         </button>
       </header>
