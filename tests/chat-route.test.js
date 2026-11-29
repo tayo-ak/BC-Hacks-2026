@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { CONCERNS, MOODS, toTopic } from '@/lib/contract';
+import { SWEAR_REPLY } from '@/lib/chatFallback';
 
 const openai = vi.hoisted(() => ({ create: vi.fn(), options: [] }));
 
@@ -500,5 +501,32 @@ describe('summary labels (topic + concern)', () => {
     for (const c of CONCERNS) expect(prompt).toContain(`"${c}"`);
     expect(prompt).toMatch(/Never a name, place/);
     expect(prompt).toContain('dinosaurs, nature'); // the fixed topic list
+  });
+});
+
+describe('swear words', () => {
+  it('get the fixed reply without calling the AI, and an "unkind" label for the parent', async () => {
+    const data = await chat({ messages: [user('this game is shit')] });
+    expect(data).toMatchObject({ reply: SWEAR_REPLY, concern: 'unkind', topic: null, suggestCall: false });
+    expect(openai.create).not.toHaveBeenCalled();
+  });
+
+  it('the same reply every time', async () => {
+    const replies = [];
+    for (const text of ['fuck', 'damn it', 'wtf']) replies.push((await chat({ messages: [user(text)] })).reply);
+    expect(new Set(replies)).toEqual(new Set([SWEAR_REPLY]));
+  });
+
+  it('an upset child who swears still gets the AI (kindness first)', async () => {
+    aiReturns({ ...validAi, reply: "I'm sorry you feel that way. 💛" });
+    const data = await chat({ messages: [user('I feel so sad, this is shit')] });
+    expect(openai.create).toHaveBeenCalled();
+    expect(data.reply).not.toBe(SWEAR_REPLY);
+    expect(data.concern).toBe('upset');
+  });
+
+  it('the prompt tells the AI the same rule (for words spelled oddly)', async () => {
+    await chat({ messages: [user('hi')] });
+    expect(systemPrompt()).toContain(SWEAR_REPLY);
   });
 });
