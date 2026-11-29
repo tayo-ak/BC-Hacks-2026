@@ -58,6 +58,20 @@ describe('GamesTab', () => {
     expect(actions.completeActivity).toHaveBeenCalledWith('catch-the-glow');
   });
 
+  it('after the last round of the day: "needs a rest" and Play again does nothing', async () => {
+    const { actions, rerender } = renderTab({ gameRoundsLeftToday: 1 });
+    await playRound();
+    expect(actions.completeActivity).toHaveBeenCalledTimes(1);
+    // the store now says 0 rounds left (completeActivity is mocked here, so pass it in)
+    rerender(<GamesTab gameRoundsLeftToday={0} actions={actions} />);
+    expect(screen.getByText('Lumo needs a rest! Try a task instead')).toBeTruthy();
+    const again = screen.getByRole('button', { name: 'Play again' });
+    expect(again.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(again);
+    expect(screen.queryAllByRole('button', { name: /empty square|light/i })).toHaveLength(0);
+    expect(actions.completeActivity).toHaveBeenCalledTimes(1);
+  });
+
   it('saves a new best score and reads it back next time', async () => {
     const { unmount } = renderTab();
     await playRound();

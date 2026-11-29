@@ -139,6 +139,15 @@ describe('the game', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('moves keyboard focus to the board on Start and to Play again at the end', async () => {
+    render(<CatchTheGlow onFinish={vi.fn()} random={sequence(0.3)} />);
+    expect(document.activeElement).toBe(document.body); // no focus stealing on first load
+    start();
+    expect(cells()).toContain(document.activeElement);
+    await advance(ROUND_MS + 300);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Play again' }));
+  });
+
   it('Play again starts a fresh round at 0', async () => {
     render(<CatchTheGlow onFinish={vi.fn()} random={sequence(0.7)} />);
     start();

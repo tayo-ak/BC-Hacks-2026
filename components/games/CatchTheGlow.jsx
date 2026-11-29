@@ -54,6 +54,8 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
   const lightTimer = useRef(null);
   const tickTimer = useRef(null);
   const props = useRef({ onFinish, best, random });
+  const boardRef = useRef(null);
+  const againRef = useRef(null);
 
   useEffect(() => {
     props.current = { onFinish, best, random };
@@ -63,6 +65,13 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
     clearTimeout(lightTimer.current);
     clearInterval(tickTimer.current);
   };
+
+  // Keyboard users: when the screen changes, move focus to where they'll act next
+  // (the board when a round starts, "Play again" when it ends). Nothing on first load.
+  useEffect(() => {
+    if (phase === 'playing') boardRef.current?.querySelector('button')?.focus();
+    if (phase === 'done') againRef.current?.focus();
+  }, [phase]);
 
   // Leaving the tab mid-round: just stop (no reward, no timers left).
   useEffect(
@@ -127,9 +136,9 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
     lightTimer.current = setTimeout(() => showLight(cell), GAP_AFTER_HIT_MS);
   };
 
-  const startButton = (label) => (
+  const startButton = (label, ref) => (
     <>
-      <button type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
+      <button ref={ref} type="button" className={styles.start} aria-disabled={!canPlay} onClick={start}>
         {label}
       </button>
       {note && <p className={styles.note}>{note}</p>}
@@ -144,7 +153,8 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
           <span aria-live="polite">SCORE {score}</span>
         </div>
         <div className={styles.gridWrap}>
-          <div className={styles.grid} data-no-swipe="" role="group" aria-label="Catch the Glow board">
+          {/* data-no-swipe: for the planned swipe-between-tabs (#38), so taps here never switch tabs */}
+          <div ref={boardRef} className={styles.grid} data-no-swipe="" role="group" aria-label="Catch the Glow board">
             {Array.from({ length: CELLS }, (_, i) => (
               <button
                 key={i}
@@ -175,7 +185,7 @@ export default function CatchTheGlow({ onFinish, best = 0, canPlay = true, note 
           <p className={styles.big}>You caught {score} {score === 1 ? 'light' : 'lights'}!</p>
           {newBest ? <p className={styles.best}>NEW BEST! ✨</p> : <p className={styles.small}>Best: {best}</p>}
         </div>
-        <div className={styles.group}>{startButton('Play again')}</div>
+        <div className={styles.group}>{startButton('Play again', againRef)}</div>
       </div>
     );
   }
