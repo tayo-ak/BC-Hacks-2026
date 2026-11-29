@@ -20,7 +20,7 @@ export default function PetApp() {
   };
 
   return (
-    <Device onFeed={actions.feed} onNap={actions.sleep} onPlay={actions.play} resting={resting}>
+    <Device onFeed={actions.feed} onNap={actions.sleep} onPlay={actions.play} onLogoHold={actions.reset} resting={resting}>
       <Screen tab={tab} onTabChange={setTab} petState={petState} />
     </Device>
   );
