@@ -57,6 +57,25 @@ describe('TasksTab', () => {
     expect(row('Pack your backpack').getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('a ticked task WAITS for the grown-up: hourglass, a note, and it can\'t be sent twice', () => {
+    const actions = renderTab({ pendingToday: [{ id: 't1', at: 1 }] });
+    const r = row('Brush your teeth');
+    expect(r.textContent).toContain('⏳');
+    expect(r.textContent).toContain('Waiting for your grown-up');
+    expect(r.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(r);
+    expect(actions.completeActivity).not.toHaveBeenCalled();
+    expect(screen.getByText(/0\/3 done/i)).toBeTruthy(); // not done until approved
+    expect(screen.getByText(/· 1 ⏳/)).toBeTruthy();
+  });
+
+  it('"Not done" from the grown-up: a kind note, and the task can be ticked again', () => {
+    const actions = renderTab({ lastRejected: { id: 't3', title: 'Read for 10 minutes', at: 1 } });
+    expect(screen.getByRole('status').textContent).toBe('Your grown-up says "Read for 10 minutes" isn\'t done yet. You can try again! 💪');
+    fireEvent.click(row('Read for 10 minutes'));
+    expect(actions.completeActivity).toHaveBeenCalledWith('t3');
+  });
+
   it('cheers when everything is done', () => {
     renderTab({ doneToday: done('t1', 't2', 't3') });
     expect(screen.getByText(/3\/3 done/i)).toBeTruthy();

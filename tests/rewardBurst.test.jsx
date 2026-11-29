@@ -69,6 +69,9 @@ function Harness() {
       <button type="button" onClick={() => pet.actions.completeActivity(pet.parentTasks[0].id)}>
         done
       </button>
+      <button type="button" onClick={() => pet.actions.approveTask(pet.parentTasks[0].id)}>
+        approve
+      </button>
       <RewardBurst lastReward={pet.lastReward} />
     </>
   );
@@ -87,11 +90,13 @@ describe('RewardBurst with usePet()', () => {
     vi.useRealTimers();
   });
 
-  it('celebrates a ticked task, hides after a couple of seconds, and never replays after a refresh', async () => {
+  it('celebrates an approved task, hides after a couple of seconds, and never replays after a refresh', async () => {
     const { container, unmount } = render(<Harness />);
     expect(announced()).toBe('');
 
     act(() => screen.getByRole('button', { name: 'done' }).click());
+    expect(announced()).toBe(''); // ticked: waiting for the parent, no celebration yet
+    act(() => screen.getByRole('button', { name: 'approve' }).click());
     expect(announced()).toBe('+10 GLOW');
     expect(burst(container)).not.toBeNull();
 

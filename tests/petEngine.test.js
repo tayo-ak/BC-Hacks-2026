@@ -140,15 +140,29 @@ describe('moodAt (priority)', () => {
 });
 
 describe('completeActivity', () => {
-  it('parent task → GLOW (once per day), recorded in doneToday with a reward', () => {
+  it('parent task: ticking it only WAITS for the parent (no Glow yet)', () => {
     const p = fresh();
     const task = p.parentTasks[0];
-    const done = E.completeActivity(p, task.id, NOW, T);
+    const ticked = E.completeActivity(p, task.id, NOW, T);
+    expect(ticked.pendingToday).toEqual([{ id: task.id, at: NOW }]);
+    expect(ticked.glow).toBe(p.glow);
+    expect(ticked.doneToday).toEqual([]);
+    expect(ticked.lastReward).toBeNull();
+    expect(E.completeActivity(ticked, task.id, NOW + 1, T)).toBe(ticked); // ticking again: nothing
+  });
+
+  it('approved by the parent → GLOW (once per day), recorded in doneToday with a reward', () => {
+    const p = fresh();
+    const task = p.parentTasks[0];
+    const done = E.approveTask(E.completeActivity(p, task.id, NOW, T), task.id, NOW + 5, T);
     expect(done.glow).toBe(Math.min(100, p.glow + task.reward));
     expect(done.friendship).toBe(p.friendship);
-    expect(done.doneToday[0]).toEqual({ id: task.id, emoji: task.emoji, title: task.title, at: NOW });
-    expect(done.lastReward).toEqual({ amount: task.reward, bar: 'glow', at: NOW });
-    expect(E.completeActivity(done, task.id, NOW + 1, T)).toBe(done); // no double glow
+    expect(done.pendingToday).toEqual([]);
+    expect(done.doneToday[0]).toEqual({ id: task.id, emoji: task.emoji, title: task.title, at: NOW + 5 });
+    expect(done.lastReward).toEqual({ amount: task.reward, bar: 'glow', at: NOW + 5 });
+    expect(E.moodAt(done, NOW + 5, {}, T)).toBe('excited');
+    expect(E.completeActivity(done, task.id, NOW + 6, T)).toBe(done); // done: can't tick again
+    expect(E.approveTask(done, task.id, NOW + 7, T)).toBe(done); // no double Glow
   });
 
   it('game → FRIENDSHIP, one reward per started (paid) round', () => {
@@ -224,11 +238,10 @@ describe('parent actions', () => {
 });
 
 describe('Glow: a currency (lib/contract.js GLOW)', () => {
-  it('a parent task gives GLOW.taskReward (capped at the bar max)', () => {
-    const p = { ...fresh(), glow: 0 };
-    expect(E.completeActivity(p, p.parentTasks[0].id, NOW, T).glow).toBe(GLOW.taskReward);
-    const nearlyFull = { ...fresh(), glow: GLOW.max - 3 };
-    expect(E.completeActivity(nearlyFull, nearlyFull.parentTasks[0].id, NOW, T).glow).toBe(GLOW.max);
+  it('an approved parent task gives GLOW.taskReward (capped at the bar max)', () => {
+    const tickAndApprove = (p) => E.approveTask(E.completeActivity(p, p.parentTasks[0].id, NOW, T), p.parentTasks[0].id, NOW, T);
+    expect(tickAndApprove({ ...fresh(), glow: 0 }).glow).toBe(GLOW.taskReward);
+    expect(tickAndApprove({ ...fresh(), glow: GLOW.max - 3 }).glow).toBe(GLOW.max);
   });
 
   it('a new pet starts with GLOW.start, all free chats and rounds', () => {
@@ -293,3 +306,68 @@ describe('Glow: a currency (lib/contract.js GLOW)', () => {
     expect(E.refundChat(p, 'free').chatsUsed).toBe(0); // never below 0
   });
 });
+
+describe('task approval (the parent checks a ticked task)', () => {
+  const task = () => fresh().parentTasks[0];
+  const ticked = () => E.completeActivity(fresh(), task().id, NOW, T);
+
+  it('"Not done": back to not done, a kind note for the child, no Glow', () => {
+    const r = E.rejectTask(ticked(), task().id, NOW + 9);
+    expect(r.pendingToday).toEqual([]);
+    expect(r.doneToday).toEqual([]);
+    expect(r.glow).toBe(fresh().glow);
+    expect(r.lastRejected).toEqual({ id: task().id, title: task().title, at: NOW + 9 });
+    expect(E.moodAt(r, NOW + 9, {}, T)).not.toBe('sad'); // no sad Lumo, no blame
+  });
+
+  it('after "Not done" the child can tick it again (and the note goes)', () => {
+    const again = E.completeActivity(E.rejectTask(ticked(), task().id, NOW), task().id, NOW + 1, T);
+    expect(again.pendingToday).toEqual([{ id: task().id, at: NOW + 1 }]);
+    expect(again.lastRejected).toBeNull();
+  });
+
+  it('only a waiting task can be approved or rejected', () => {
+    const p = fresh();
+    expect(E.approveTask(p, task().id, NOW, T)).toBe(p); // never ticked
+    expect(E.rejectTask(p, task().id, NOW)).toBe(p);
+    expect(E.approveTask(ticked(), 'nope', NOW, T)).toEqual(ticked());
+    const done = E.approveTask(ticked(), task().id, NOW, T);
+    expect(E.rejectTask(done, task().id, NOW)).toBe(done); // already approved
+  });
+
+  it('removing a task, or a new day, clears it from waiting', () => {
+    expect(E.removeParentTask(ticked(), task().id).pendingToday).toEqual([]);
+    expect(E.rollDay(ticked(), new Date(2026, 10, 29, 7, 0, 0).getTime()).pendingToday).toEqual([]);
+  });
+
+  it('a new day clears the "not done yet" note', () => {
+    const r = E.rejectTask(ticked(), task().id, NOW);
+    expect(E.rollDay(r, new Date(2026, 10, 29, 7, 0, 0).getTime()).lastRejected).toBeNull();
+  });
+
+  it('a removed and re-added task is a new task: it needs approval again', () => {
+    let p = E.approveTask(ticked(), task().id, NOW, T);
+    p = E.addParentTask(E.removeParentTask(p, task().id), task().title, NOW + 1);
+    const again = p.parentTasks.at(-1);
+    expect(again.id).not.toBe(task().id);
+    const glow = p.glow;
+    p = E.completeActivity(p, again.id, NOW + 2, T);
+    expect(p.glow).toBe(glow); // waiting, no Glow yet
+    expect(p.pendingToday.map((x) => x.id)).toEqual([again.id]);
+  });
+
+  it('games are unchanged: Friendship straight away after a paid round, no approval', () => {
+    const p = E.completeActivity(E.startGameRound(fresh()), GAME_ID, NOW, T);
+    expect(p.friendship).toBe(fresh().friendship + GAME_ACTIVITIES[0].reward);
+    expect(p.pendingToday).toEqual([]);
+    expect(p.lastReward).toMatchObject({ bar: 'friendship' });
+  });
+
+  it('"Give me an idea" doesn\'t suggest a task that is waiting', () => {
+    let p = fresh();
+    for (const t of p.parentTasks) p = E.completeActivity(p, t.id, NOW, T);
+    const asked = E.requestActivity(p);
+    expect(asked.suggestedActivity?.source).not.toBe('parent');
+  });
+});
+
