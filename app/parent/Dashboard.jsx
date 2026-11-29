@@ -4,7 +4,7 @@
 // private summary of the day. It never shows anything the child typed or said.
 
 import { useState } from 'react';
-import { CONCERN_LABELS, PARENT_TASKS_MAX, TASK_TITLE_MAX } from '@/lib/contract';
+import { ALERT_LABELS, PARENT_TASKS_MAX, TASK_TITLE_MAX } from '@/lib/contract';
 import { PARENT_TASK_IDEAS } from '@/lib/activities';
 import { clearToday, topMood } from '@/lib/dayLog';
 import styles from './parent.module.css';
@@ -112,7 +112,9 @@ function TodayCard({ doneToday, log }) {
         <ul className={styles.list}>
           {log.alerts.map((a, i) => (
             <li key={`${a.at}-${i}`} className={styles.alert}>
-              <span className={styles.alertLabel}>⚠ {CONCERN_LABELS[a.category]}</span>
+              <span className={styles.alertLabel}>
+                {a.category === 'called' ? '📞' : '⚠'} {ALERT_LABELS[a.category]}
+              </span>
               <span className={styles.alertTime}>{time(a.at)}</span>
             </li>
           ))}

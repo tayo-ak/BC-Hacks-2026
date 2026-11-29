@@ -4,6 +4,7 @@
 
 import { LOW_STAT } from '@/lib/contract';
 import { PhoneIcon } from '@/components/icons';
+import { recordCall } from '@/lib/dayLog';
 import PixelPet from './pet/PixelPet';
 import useSprite from './pet/useSprite';
 import styles from './PetTab.module.css';
@@ -87,6 +88,8 @@ export default function PetTab({ pet, contacts = [], suggestCall = false, lastCa
             className={`${styles.call} ${suggestCall ? styles.callSuggested : ''}`}
             href={`tel:${parent.phone}`}
             aria-label={`Call ${parent.name}`}
+            // Lets the parent page show "Called you" (the time only). The call itself is never stopped.
+            onClick={() => recordCall()}
           >
             <PhoneIcon className={styles.callIcon} />
             Call

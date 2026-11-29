@@ -7,6 +7,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import ChatTab from '@/components/tabs/ChatTab';
 import PetTab from '@/components/tabs/PetTab';
 import { GLOW, OUT_OF_GLOW_TEXT } from '@/lib/contract';
+import { DAY_LOG_KEY } from '@/lib/dayLog';
 
 const tapChip = async (name) => {
   await act(async () => {
@@ -86,6 +87,24 @@ describe('Pet tab: Glow and the Call button', () => {
     call.addEventListener('click', (e) => e.preventDefault()); // jsdom can't open the dialler
     fireEvent.click(call);
     expect(spendGlow).not.toHaveBeenCalled();
+  });
+
+  it('tapping Call tells the parent page ("called" alert, time only), from the Pet tab and the Chat tab', async () => {
+    window.localStorage.clear();
+    const alerts = () => JSON.parse(window.localStorage.getItem(DAY_LOG_KEY) ?? '{"alerts":[]}').alerts;
+    const { unmount } = render(<PetTab pet={pet} contacts={contacts} />);
+    const call = screen.getByRole('link', { name: 'Call Mum' });
+    call.addEventListener('click', (e) => e.preventDefault()); // jsdom can't open the dialler
+    fireEvent.click(call);
+    expect(alerts()).toEqual([{ category: 'called', at: expect.any(Number) }]);
+    unmount();
+
+    render(<ChatTab freeChatsLeftToday={0} glow={0} contacts={contacts} actions={{ sendMessage: vi.fn(async () => ({ sent: false, reason: 'no-glow' })) }} onTabChange={vi.fn()} />);
+    await tapChip('Tell me a joke');
+    const chatCall = screen.getByRole('link', { name: 'Call Mum' });
+    chatCall.addEventListener('click', (e) => e.preventDefault());
+    fireEvent.click(chatCall);
+    expect(alerts()).toHaveLength(2);
   });
 
   it('a low Glow bar doesn\'t pulse as a warning; low Friendship does', () => {

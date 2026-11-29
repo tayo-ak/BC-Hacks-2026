@@ -7,7 +7,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import ParentApp from '@/app/parent/ParentApp';
 import { resetStoreForTests } from '@/lib/petStore';
 import { STORAGE_KEY } from '@/lib/storage';
-import { DAY_LOG_KEY, recordChat, resetDayLogForTests } from '@/lib/dayLog';
+import { DAY_LOG_KEY, recordCall, recordChat, resetDayLogForTests } from '@/lib/dayLog';
 import { hasPin, setPin } from '@/lib/parentPin';
 import { GREETING } from '@/lib/petEngine';
 
@@ -127,6 +127,12 @@ describe('dashboard', () => {
     expect(screen.getByText(/Summaries only/)).toBeTruthy();
     // The chat (here: Lumo's greeting) is never shown.
     expect(document.body.textContent).not.toContain(GREETING);
+  });
+
+  it('a call from the child shows as a "Called you" alert with the time', async () => {
+    recordCall();
+    await openUnlocked();
+    expect(screen.getByText(/📞 Called you/)).toBeTruthy();
   });
 
   it('Clear today empties the summary', async () => {
