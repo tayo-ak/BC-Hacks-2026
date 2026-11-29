@@ -1,5 +1,6 @@
 // Runs before every test file (see vitest.config.mjs → setupFiles).
 // Only does something in jsdom tests (the ones marked `@vitest-environment jsdom`).
+// Add new jsdom stand-ins HERE rather than re-stubbing them in individual tests.
 
 import { afterEach } from 'vitest';
 

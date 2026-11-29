@@ -1,7 +1,8 @@
 /* Sizes use cqw (relative to the Screen container) so everything
    scales with the screen on laptop and phone. */
 
-/* Shared by the placeholder tabs (Tasks, Games) */
+/* Shared by the placeholder tabs (Tasks, Games).
+   Pet and Chat styles live in PetTab.module.css and ChatTab.module.css. */
 .comingSoon {
   height: 100%;
   display: flex;

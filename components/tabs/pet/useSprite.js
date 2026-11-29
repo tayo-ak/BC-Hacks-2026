@@ -1,5 +1,8 @@
 'use client';
 
+// Pet tab: picks the designer's sprite for the current mood (public/pet/<mood>.png),
+// falling back to idle.png, then to the pixel pet.
+
 import { useEffect, useState } from 'react';
 import { isMood } from '@/lib/contract';
 

@@ -1,4 +1,5 @@
-/* Sizes use cqw (relative to the Screen container) so everything
+/* Pet tab styles: used by PetTab.jsx and everything in ./pet/.
+   Sizes use cqw (relative to the Screen container) so everything
    scales with the screen on laptop and phone. */
 
 /* ---------- Pet tab ---------- */

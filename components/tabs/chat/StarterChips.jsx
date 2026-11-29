@@ -5,7 +5,7 @@
 import styles from '../ChatTab.module.css';
 
 // Short label on the chip (fits one line), full sentence sent to the pet.
-export const STARTERS = [
+const STARTERS = [
   { label: '😂 Joke', text: 'Tell me a joke' },
   { label: '🥱 Bored', text: "I'm bored" },
   { label: '👋 Hi!', text: 'Hi! How are you?' }, // starts with the label so it matches what was tapped

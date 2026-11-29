@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
-// Tests for lib/useSpeech.js and the Chat tab's "Hold to talk", using a FAKE
+// Tests for lib/useSpeech.js AND the Chat tab's "Hold to talk" (ChatTab +
+// components/tabs/chat/: useHoldToTalk, MessageList, TalkButton), using a FAKE
 // speech engine (real speech recognition needs Chrome + a microphone).
+// The Chat tab tests are in the 'Chat tab: Hold to talk' block below.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, render, screen, fireEvent, act } from '@testing-library/react';

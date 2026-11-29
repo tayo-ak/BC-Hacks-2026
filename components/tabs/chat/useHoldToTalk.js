@@ -8,6 +8,8 @@
 //   talk.interim       live words heard so far (for the preview bubble)
 //   talk.note          a short friendly note to show, or null
 //   talk.buttonProps   spread onto the "Hold to talk" <button>
+//
+// The wording of the notes kids see lives in NOTES below (and how long each stays in NOTE_MS).
 
 import { useEffect, useRef, useState } from 'react';
 import useSpeech from '@/lib/useSpeech';
@@ -27,7 +29,7 @@ const QUICK_TAP_MS = 700; // shorter than this = a tap, not a hold
 
 /**
  * @param {object} options
- * @param {boolean} options.isThinking   Lumo is replying: can't start talking
+ * @param {boolean} options.isThinking   the pet is replying: can't start talking
  * @param {(text: string) => void} options.onSend   called with the words heard
  * @param {() => void} [options.onTalkStart]
  * @param {(reason: 'release' | 'cancel') => void} [options.onTalkEnd]
@@ -66,7 +68,7 @@ export default function useHoldToTalk({ isThinking, onSend, onTalkStart, onTalkE
   );
 
   const startTalk = () => {
-    // Ignore while Lumo is replying, or while the last hold is still finishing.
+    // Ignore while the pet is replying, or while the last hold is still finishing.
     if (holdingRef.current || isThinking || speech.listening) return;
     holdingRef.current = true;
     pressedAt.current = Date.now();
