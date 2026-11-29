@@ -1,17 +1,18 @@
 // app/api/chat/route.js — POST /api/chat (see "The chat API" in lib/contract.js)
 //
 //   sends:    { messages, pet, parentTasks, contactNames }
-//   receives: { reply, emotion, activityId, suggestCall }
+//   receives: { reply, emotion, activityId, suggestCall, topic, concern }
+//   (topic / concern are labels for the parent's summary, never the child's words)
 //
 // Never fails from the UI's point of view: no key, an AI error, a timeout or a
 // bad request all get a friendly pre-written reply (lib/chatFallback.js).
 // The OpenAI key stays on the server (process.env), never sent to the browser.
 
 import OpenAI from 'openai';
-import { ROLES, isMood, clampStat, toAnswerMood } from '@/lib/contract';
+import { ROLES, isConcern, isMood, clampStat, mostSerious, toAnswerMood, toTopic } from '@/lib/contract';
 import { getActivityById } from '@/lib/activities';
 import { buildSystemPrompt } from '@/lib/prompt';
-import { fallbackReply, needsGrownUp } from '@/lib/chatFallback';
+import { detectConcern, fallbackReply, hasPersonalInfo, needsGrownUp } from '@/lib/chatFallback';
 
 export const maxDuration = 15; // seconds; the AI call itself gives up after 8
 
@@ -45,10 +46,15 @@ const cleanText = (text, max) => hidePersonalInfo(text.trim()).slice(0, max);
 function cleanRequest(body) {
   const b = body && typeof body === 'object' ? body : {};
 
-  const messages = (Array.isArray(b.messages) ? b.messages : [])
+  const kept = (Array.isArray(b.messages) ? b.messages : [])
     .filter((m) => m && ROLES.includes(m.role) && typeof m.text === 'string' && m.text.trim())
-    .slice(-HISTORY)
-    .map((m) => ({ role: m.role, text: cleanText(m.text.slice(0, MAX_BODY_BYTES), MAX_TEXT) }));
+    .slice(-HISTORY);
+  const messages = kept.map((m) => ({ role: m.role, text: cleanText(m.text.slice(0, MAX_BODY_BYTES), MAX_TEXT) }));
+
+  // The child's latest message as typed (only for keyword checks on this server:
+  // never sent to the AI, never logged, never stored). Needed because hiding turns
+  // a phone number into '[number hidden]', which would hide the personal-info alert.
+  const rawLastUserText = [...kept].reverse().find((m) => m.role === 'user')?.text.trim().slice(0, 1000) ?? '';
 
   const p = b.pet && typeof b.pet === 'object' ? b.pet : {};
   const pet = {
@@ -70,14 +76,14 @@ function cleanRequest(body) {
     .slice(0, 4)
     .map((n) => hidePersonalInfo(n).replace(/\[[a-z ]+hidden\]|[\d+]/g, '').trim().slice(0, 20) || 'your grown-up');
 
-  return { messages, pet, parentTasks, contactNames };
+  return { messages, pet, parentTasks, contactNames, rawLastUserText };
 }
 
 // ---------------------------------------------------------------------------
 // Make sure the AI's answer matches the contract; fix anything invalid.
 // Returns null if there's no usable reply at all.
 // ---------------------------------------------------------------------------
-function cleanAiAnswer(raw, parentTasks, lastUserText) {
+function cleanAiAnswer(raw, parentTasks, lastUserText, rawText) {
   let data;
   try {
     data = JSON.parse(raw);
@@ -97,7 +103,19 @@ function cleanAiAnswer(raw, parentTasks, lastUserText) {
     activityId,
     // Safety net: worrying words always light up the Call button, even if the AI forgets.
     suggestCall: data.suggestCall === true || needsGrownUp(lastUserText),
+    ...summaryLabels(data, rawText),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Labels for the parent's daily summary, from the child's ORIGINAL latest text.
+// The keyword check backs up the AI: the more serious of the two wins. Any
+// personal info clears the topic, and topics only come from a fixed list.
+// ---------------------------------------------------------------------------
+function summaryLabels(data, rawText) {
+  const concern = mostSerious(detectConcern(rawText), isConcern(data?.concern) ? data.concern : null);
+  const topic = hasPersonalInfo(rawText) ? null : toTopic(data?.topic);
+  return { topic, concern };
 }
 
 export async function POST(request) {
@@ -113,7 +131,12 @@ export async function POST(request) {
   }
 
   const lastUserText = [...req.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
-  const fallback = () => Response.json(fallbackReply(lastUserText, { contactNames: req.contactNames }));
+  const rawText = req.rawLastUserText ?? '';
+  const fallback = () => {
+    // Keyword-based reply chosen from the original text (it never repeats the text).
+    const answer = fallbackReply(rawText, { contactNames: req.contactNames });
+    return Response.json({ ...answer, ...summaryLabels(answer, rawText) });
+  };
 
   const apiKey = process.env.OPENAI_API_KEY;
   // No key, or nothing from the child to answer: don't call the AI.
@@ -136,7 +159,7 @@ export async function POST(request) {
       ],
     });
 
-    const answer = cleanAiAnswer(completion.choices?.[0]?.message?.content ?? '', req.parentTasks, lastUserText);
+    const answer = cleanAiAnswer(completion.choices?.[0]?.message?.content ?? '', req.parentTasks, lastUserText, rawText);
     return answer ? Response.json(answer) : fallback();
   } catch (error) {
     // Log the reason only: never the key (OpenAI's error message can echo part of it)

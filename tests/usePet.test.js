@@ -9,6 +9,7 @@ import { resetStoreForTests } from '@/lib/petStore';
 import { STORAGE_KEY } from '@/lib/storage';
 import { CARE_REWARD, STAT_FLOOR, TIMING } from '@/lib/contract';
 import { GREETING } from '@/lib/petEngine';
+import { DAY_LOG_KEY } from '@/lib/dayLog';
 
 const T = TIMING.demo;
 const ok = (data) => Promise.resolve({ ok: true, json: () => Promise.resolve(data) });
@@ -391,5 +392,29 @@ describe('sendMessage', () => {
     await advance(1);
     expect(vi.getTimerCount()).toBe(0);
     expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+// --- the parent's daily summary ----------------------------------------------------------
+
+describe('daily summary (dayLog)', () => {
+  it('records the reply labels after a chat, never the words', async () => {
+    fetchMock.mockImplementation(() => ok(aiReply({ emotion: 'sad', topic: 'feelings', concern: 'upset' })));
+    const { result } = setup();
+    await send(result, 'I feel sad because my friend moved away');
+
+    const raw = window.localStorage.getItem(DAY_LOG_KEY);
+    const log = JSON.parse(raw);
+    expect(log.topics).toEqual(['feelings']);
+    expect(log.moods).toEqual({ sad: 1 });
+    expect(log.alerts).toEqual([{ category: 'upset', at: expect.any(Number) }]);
+    expect(raw).not.toMatch(/friend|moved|Hello/);
+  });
+
+  it('records labels from the offline fallback too', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new Error('offline')));
+    const { result } = setup();
+    await send(result, 'tell me a joke');
+    expect(JSON.parse(window.localStorage.getItem(DAY_LOG_KEY)).topics).toEqual(['jokes']);
   });
 });

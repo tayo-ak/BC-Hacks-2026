@@ -2,7 +2,7 @@
 // The openai package is mocked: no real API calls are ever made.
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { MOODS } from '@/lib/contract';
+import { CONCERNS, MOODS, toTopic } from '@/lib/contract';
 
 const openai = vi.hoisted(() => ({ create: vi.fn(), options: [] }));
 
@@ -40,7 +40,9 @@ async function chat(body, options) {
   const res = await POST(request(body, options));
   expect(res.status).toBe(200);
   const data = await res.json();
-  expect(Object.keys(data).sort()).toEqual(['activityId', 'emotion', 'reply', 'suggestCall']);
+  expect(Object.keys(data).sort()).toEqual(['activityId', 'concern', 'emotion', 'reply', 'suggestCall', 'topic']);
+  expect(data.topic === null || toTopic(data.topic) === data.topic).toBe(true);
+  expect(data.concern === null || CONCERNS.includes(data.concern)).toBe(true);
   expect(typeof data.reply).toBe('string');
   expect(data.reply.trim().length).toBeGreaterThan(0);
   expect(MOODS).toContain(data.emotion);
@@ -258,7 +260,7 @@ describe('fallback without calling OpenAI', () => {
   // The demo script must work even with no key / no Wi-Fi.
   it.each([
     ['Tell me a joke', (r) => expect(r.reply).toContain('?')],
-    ["I'm bored", (r) => expect(r.activityId).toBe('cloud-float')],
+    ["I'm bored", (r) => expect(r.activityId).toBe('catch-the-glow')],
     ['Hi! How are you?', (r) => expect(r.reply).toMatch(/^Hi!/)],
     [
       'I feel sad',
@@ -281,7 +283,14 @@ describe("checking the AI's answer", () => {
   it('passes a valid answer through and uses a small model + safe options', async () => {
     aiReturns({ reply: 'Want to catch the glow with me?', emotion: 'excited', activityId: 'catch-the-glow', suggestCall: false });
     const data = await chat({ messages: [user("I'm bored")] });
-    expect(data).toEqual({ reply: 'Want to catch the glow with me?', emotion: 'excited', activityId: 'catch-the-glow', suggestCall: false });
+    expect(data).toEqual({
+      reply: 'Want to catch the glow with me?',
+      emotion: 'excited',
+      activityId: 'catch-the-glow',
+      suggestCall: false,
+      topic: null,
+      concern: null,
+    });
 
     const call = sentToAi();
     expect(call.model).toBe('gpt-4o-mini');
@@ -402,5 +411,94 @@ describe('safety net', () => {
     aiReturns({ ...validAi, suggestCall: false });
     const data = await chat({ messages: [user('I was sad yesterday'), pet('Oh no'), user('but now I want a joke')] });
     expect(data.suggestCall).toBe(false);
+  });
+});
+
+// --- labels for the parent's daily summary -------------------------------------------
+
+describe('summary labels (topic + concern)', () => {
+  it('passes a valid topic and concern through', async () => {
+    aiReturns({ ...validAi, topic: 'Dinosaurs', concern: null });
+    expect(await chat({ messages: [user('I love T-rex')] })).toMatchObject({ topic: 'dinosaurs', concern: null });
+
+    aiReturns({ ...validAi, topic: 'school', concern: 'upset' });
+    expect(await chat({ messages: [user('school was not great')] })).toMatchObject({ topic: 'school', concern: 'upset' });
+  });
+
+  it.each([
+    ['digits', 'room 12'],
+    ['four words', 'my big red dog'],
+    ['too long', 'supercalifragilistic words'],
+    ['punctuation', 'mum@home'],
+    ['not a string', 42],
+    ['empty', ''],
+    ['a name (not in the topic list)', 'emma'],
+    ['a place', 'lincoln school'],
+  ])('an invalid topic (%s) becomes null', async (_, topic) => {
+    aiReturns({ ...validAi, topic });
+    expect((await chat({ messages: [user('hello')] })).topic).toBeNull();
+  });
+
+  it('an invalid concern becomes null', async () => {
+    for (const concern of ['angry', 'UPSET', 7, true]) {
+      aiReturns({ ...validAi, concern });
+      expect((await chat({ messages: [user('hello')] })).concern).toBeNull();
+    }
+  });
+
+  it('keyword checks win over the AI (a worrying message is always flagged)', async () => {
+    aiReturns({ ...validAi, concern: null });
+    expect((await chat({ messages: [user('I feel sad')] })).concern).toBe('upset');
+    aiReturns({ ...validAi, concern: 'unkind' });
+    expect((await chat({ messages: [user('he hits me')] })).concern).toBe('hurt');
+  });
+
+  it('the more serious of the keyword check and the AI wins', async () => {
+    aiReturns({ ...validAi, concern: 'hurt' });
+    expect((await chat({ messages: [user('he is stupid and I am so lonely')] })).concern).toBe('hurt');
+    aiReturns({ ...validAi, concern: 'upset' });
+    expect((await chat({ messages: [user('the big kids keep calling me stupid')] })).concern).toBe('upset');
+    aiReturns({ ...validAi, concern: null });
+    expect((await chat({ messages: [user('the big kids keep calling me stupid')] })).concern).toBe('unkind');
+  });
+
+  it('personal info anywhere drops the topic, even when a more serious concern wins', async () => {
+    aiReturns({ ...validAi, topic: 'feelings', concern: null });
+    expect(await chat({ messages: [user('I feel sad, call 604 555 0101')] })).toMatchObject({ concern: 'upset', topic: null });
+  });
+
+  it('counting is not a phone number (no false alarm)', async () => {
+    aiReturns({ ...validAi, topic: 'maths', concern: null });
+    expect(await chat({ messages: [user('I counted 1 2 3 4 5 6 7 8 9 10')] })).toMatchObject({ concern: null, topic: 'maths' });
+  });
+
+  it('a phone number or email → personal-info, and the topic is dropped', async () => {
+    aiReturns({ ...validAi, topic: 'phone numbers', concern: null });
+    for (const text of ['my number is 604-555-0101', 'mail me at kid@example.com']) {
+      expect(await chat({ messages: [user(text)] })).toMatchObject({ concern: 'personal-info', topic: null });
+    }
+  });
+
+  it('only labels the latest child message', async () => {
+    aiReturns({ ...validAi, concern: null });
+    const data = await chat({ messages: [user('I was sad yesterday'), pet('Oh no'), user('but now I want a joke')] });
+    expect(data.concern).toBeNull();
+  });
+
+  it('the fallback (no key) includes the labels too', async () => {
+    delete process.env.OPENAI_API_KEY;
+    expect(await chat({ messages: [user('I feel sad')] })).toMatchObject({ concern: 'upset', topic: 'feelings' });
+    expect(await chat({ messages: [user('my number is 6045550101')] })).toMatchObject({ concern: 'personal-info', topic: null });
+    expect(await chat({ messages: [user('tell me a joke')] })).toMatchObject({ concern: null, topic: 'jokes' });
+  });
+
+  it('the prompt asks for topic + every concern', async () => {
+    await chat({ messages: [user('hi')] });
+    const prompt = systemPrompt();
+    expect(prompt).toContain('"topic"');
+    expect(prompt).toContain('"concern"');
+    for (const c of CONCERNS) expect(prompt).toContain(`"${c}"`);
+    expect(prompt).toMatch(/Never a name, place/);
+    expect(prompt).toContain('dinosaurs, nature'); // the fixed topic list
   });
 });
