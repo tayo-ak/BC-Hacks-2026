@@ -35,7 +35,7 @@ async function openUnlocked() {
   render(<ParentApp />);
   await screen.findByText('Enter your PIN');
   await typePin('1234');
-  await screen.findByRole('heading', { name: 'Lumo · Grown-ups' });
+  await screen.findByRole('heading', { name: 'Lumo - Parents' });
 }
 
 describe('PIN', () => {
@@ -45,7 +45,7 @@ describe('PIN', () => {
     await typePin('1234');
     await screen.findByText('Type it again');
     await typePin('1234');
-    expect(await screen.findByRole('heading', { name: 'Lumo · Grown-ups' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Lumo - Parents' })).toBeTruthy();
     expect(hasPin()).toBe(true);
   });
 
@@ -67,7 +67,7 @@ describe('PIN', () => {
     await typePin('9999');
     expect(await screen.findByText('Try again')).toBeTruthy();
     await typePin('1234');
-    await screen.findByRole('heading', { name: 'Lumo · Grown-ups' });
+    await screen.findByRole('heading', { name: 'Lumo - Parents' });
     fireEvent.click(screen.getByRole('button', { name: /Lock/ }));
     expect(await screen.findByText('Enter your PIN')).toBeTruthy();
   });
