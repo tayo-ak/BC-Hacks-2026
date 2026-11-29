@@ -8,8 +8,9 @@
 // Same props as CatchTheGlow, so the Games tab can show either:
 //   onFinish(score)  called ONCE when a round ends (score = stars caught)
 //   best             best score so far
-//   canPlay          false = Start / Play again are disabled (no rounds left today)
-//   note             short line under the button (e.g. "2 rounds left today")
+//   canPlay          false = Start / Play again are disabled (no free round and not enough Glow)
+//   note             short line under the button (e.g. "2 free rounds left today"); text or a small element
+//   onStart          optional: called on Start / Play again to pay for the round; return false = don't start
 //   onBack           optional: show a "← Games" button that calls it
 //   random           optional, for tests (defaults to Math.random)
 
@@ -185,7 +186,7 @@ function draw(ctx, w, col, cssScale) {
   }
 }
 
-export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = '', onBack, random = Math.random }) {
+export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = '', onBack, onStart, random = Math.random }) {
   const [phase, setPhase] = useState('ready'); // 'ready' | 'playing' | 'done'
   const [stars, setStars] = useState(0);
   const [timeLeft, setTimeLeft] = useState(ROUND_MS / 1000);
@@ -262,6 +263,7 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
     if (!canPlay || phase === 'playing') return;
     // A tap or key press still going from the last round must not skip the result screen.
     if (clock() - doneAt.current < RESTART_GUARD_MS) return;
+    if (onStart && onStart() === false) return; // couldn't pay for the round
     world.current = newWorld();
     setStars(0);
     setNewBest(false);
@@ -274,21 +276,28 @@ export default function CloudFloat({ onFinish, best = 0, canPlay = true, note = 
   };
 
   // Start / Play again and "← Games" side by side (fits small phones), the note below.
-  const buttons = (label, ref) => (
-    <>
-      <div className={shared.actions}>
-        <button ref={ref} type="button" className={shared.start} aria-disabled={!canPlay} onClick={start}>
-          {label}
-        </button>
-        {onBack && (
-          <button type="button" className={shared.back} onClick={onBack}>
-            ← Games
-          </button>
-        )}
-      </div>
-      {note && <p className={shared.note}>{note}</p>}
-    </>
-  );
+  // On the result screen, a "Play again" that can't be used (out of Glow) is hidden, so
+  // "← Games" and the note (how to earn more Glow) fit on a small phone.
+  const buttons = (label, ref) => {
+    const hideStart = !canPlay && label === 'Play again' && Boolean(onBack);
+    return (
+      <>
+        <div className={shared.actions}>
+          {!hideStart && (
+            <button ref={ref} type="button" className={shared.start} aria-disabled={!canPlay} onClick={start}>
+              {label}
+            </button>
+          )}
+          {onBack && (
+            <button ref={hideStart ? ref : undefined} type="button" className={shared.back} onClick={onBack}>
+              ← Games
+            </button>
+          )}
+        </div>
+        {note && <p className={shared.note}>{note}</p>}
+      </>
+    );
+  };
 
   if (phase === 'playing') {
     return (

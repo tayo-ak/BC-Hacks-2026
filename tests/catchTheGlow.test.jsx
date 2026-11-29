@@ -128,6 +128,17 @@ describe('the game', () => {
     expect(screen.getByText('Lumo needs a rest! Try a task instead')).toBeTruthy();
   });
 
+  it('Start calls onStart (to pay for the round); if it returns false the round doesn\'t start', () => {
+    const onStart = vi.fn(() => false);
+    render(<CatchTheGlow onFinish={vi.fn()} onStart={onStart} random={sequence(0.3)} />);
+    start();
+    expect(onStart).toHaveBeenCalledTimes(1);
+    expect(screen.queryAllByRole('button', { name: /empty square|light/i })).toHaveLength(0);
+    onStart.mockReturnValue(true);
+    start();
+    expect(cells()).toHaveLength(9);
+  });
+
   it('leaving mid-round: no reward, no timers left', async () => {
     const onFinish = vi.fn();
     const { unmount } = render(<CatchTheGlow onFinish={onFinish} random={sequence(0.4)} />);

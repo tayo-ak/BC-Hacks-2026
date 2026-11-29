@@ -7,8 +7,8 @@
 .chatTab {
   height: 100%;
   display: grid;
-  /* messages | (talking note, only when shown) | chips | talk button */
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  /* messages | (talking note, only when shown) | free chats / out of Glow | chips | talk button */
+  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
   gap: 1.5cqw;
   padding: 0 0 2cqw;
 }
@@ -130,6 +130,15 @@
 }
 
 /* Starter chips */
+/* "18 free chats left": small, under the messages */
+.allowance {
+  margin: 0 3cqw;
+  font-size: max(12px, 3cqw);
+  letter-spacing: 0.05em;
+  text-align: center;
+  opacity: 0.8;
+}
+
 .chips {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

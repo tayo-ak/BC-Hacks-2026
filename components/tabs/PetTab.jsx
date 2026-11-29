@@ -29,16 +29,18 @@ export default function PetTab({ pet, contacts = [], suggestCall = false, lastCa
   // The device is connected to one parent: the first contact.
   const parent = contacts?.[0];
 
+  // Glow is a currency (earned from tasks, spent on extras), so a low Glow bar never
+  // pulses as a warning. Friendship is the pet's wellbeing: it pulses red when low.
   const bars = [
-    { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--peach)' },
-    { id: 'friendship', label: 'Friend', value: pet.friendship, fill: 'var(--cotton-candy)' },
+    { id: 'glow', label: 'Glow', value: pet.glow, fill: 'var(--peach)', warnWhenLow: false },
+    { id: 'friendship', label: 'Friend', value: pet.friendship, fill: 'var(--cotton-candy)', warnWhenLow: true },
   ];
 
   return (
     <div className={styles.petTab}>
       <div className={styles.stats}>
         {bars.map((s) => (
-          <div key={s.id} className={`${styles.stat} ${s.value < LOW_STAT ? styles.low : ''}`}>
+          <div key={s.id} className={`${styles.stat} ${s.warnWhenLow && s.value < LOW_STAT ? styles.low : ''}`}>
             <span className={styles.statLabel}>{s.label}</span>
             <div
               className={styles.bar}

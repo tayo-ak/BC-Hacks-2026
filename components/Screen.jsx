@@ -46,7 +46,8 @@ export default function Screen({ tab, onTabChange, petState }) {
       </nav>
 
       <div className={styles.content} role="tabpanel">
-        <Active {...petState} />
+        {/* onTabChange: so a tab can send the child elsewhere (e.g. "Go to Tasks" when out of Glow) */}
+        <Active {...petState} onTabChange={onTabChange} />
         {/* Over every tab, so rewards from Tasks and games both celebrate */}
         <RewardBurst lastReward={petState.lastReward} />
       </div>

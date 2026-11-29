@@ -7,8 +7,8 @@ import { renderHook, act } from '@testing-library/react';
 import usePet from '@/lib/usePet';
 import { resetStoreForTests } from '@/lib/petStore';
 import { STORAGE_KEY } from '@/lib/storage';
-import { CARE_REWARD, STAT_FLOOR, TIMING } from '@/lib/contract';
-import { GREETING } from '@/lib/petEngine';
+import { CARE_REWARD, GLOW, STAT_FLOOR, TIMING } from '@/lib/contract';
+import { GREETING, createPet } from '@/lib/petEngine';
 import { DAY_LOG_KEY } from '@/lib/dayLog';
 
 const T = TIMING.demo;
@@ -125,14 +125,16 @@ describe('Feed / Play / Nap', () => {
     expect(result.current.pet.mood).not.toBe('sleepy');
   });
 
-  it('bars drift down over time but never below the floor', async () => {
+  it('friendship drifts down over time but never below the floor; Glow never drifts', async () => {
     const { result } = setup();
-    const { glow } = result.current.pet;
+    const { glow, friendship } = result.current.pet;
     await advance(T.driftEveryMs * 3);
-    expect(result.current.pet.glow).toBe(glow - 3);
+    expect(result.current.pet.friendship).toBe(friendship - 3);
+    expect(result.current.pet.glow).toBe(glow);
     await advance(T.driftEveryMs * 200);
-    expect(result.current.pet.glow).toBe(STAT_FLOOR);
     expect(result.current.pet.friendship).toBe(STAT_FLOOR);
+    expect(result.current.pet.glow).toBe(glow);
+    expect(result.current.glow).toBe(glow);
     expect(result.current.pet.mood).not.toBe('happy'); // hungry / sleepy / sad by now
   });
 });
@@ -416,5 +418,145 @@ describe('daily summary (dayLog)', () => {
     const { result } = setup();
     await send(result, 'tell me a joke');
     expect(JSON.parse(window.localStorage.getItem(DAY_LOG_KEY)).topics).toEqual(['jokes']);
+  });
+});
+
+// --- Glow: the currency ------------------------------------------------------------------
+
+describe('Glow (currency)', () => {
+  // Start from a saved pet with these values (as if it had been used today already).
+  const seed = (overrides) => window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...createPet(Date.now()), ...overrides }));
+  const sendResult = async (result, text) => {
+    let r;
+    await act(async () => {
+      r = await result.current.actions.sendMessage(text);
+    });
+    return r;
+  };
+
+  it('exposes glow, free chats and free rounds; free chats count down', async () => {
+    const { result } = setup();
+    expect(result.current.glow).toBe(GLOW.start);
+    expect(result.current.freeChatsLeftToday).toBe(GLOW.freeChatsPerDay);
+    expect(result.current.gameRoundsLeftToday).toBe(GLOW.freeGameRoundsPerDay);
+    expect(await sendResult(result, 'hello')).toEqual({ sent: true });
+    expect(result.current.freeChatsLeftToday).toBe(GLOW.freeChatsPerDay - 1);
+    expect(result.current.glow).toBe(GLOW.start); // free chats cost no Glow
+  });
+
+  it('after the free chats, a message costs GLOW.chatCost', async () => {
+    seed({ chatsUsed: GLOW.freeChatsPerDay, glow: 5 });
+    const { result } = setup();
+    expect(result.current.freeChatsLeftToday).toBe(0);
+    await sendResult(result, 'hello');
+    expect(result.current.glow).toBe(5 - GLOW.chatCost);
+  });
+
+  it('out of Glow: the message is NOT sent (not added, no request) and says why', async () => {
+    seed({ chatsUsed: GLOW.freeChatsPerDay, glow: 0 });
+    const { result } = setup();
+    const before = result.current.messages.length;
+    expect(await sendResult(result, 'tell me a joke')).toEqual({ sent: false, reason: 'no-glow' });
+    expect(result.current.messages).toHaveLength(before);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('a worried message is ALWAYS sent and free, even at 0 Glow', async () => {
+    seed({ chatsUsed: GLOW.freeChatsPerDay, glow: 0 });
+    fetchMock.mockReturnValueOnce(ok(aiReply({ suggestCall: true })));
+    const { result } = setup();
+    expect(await sendResult(result, 'I feel sad and scared')).toEqual({ sent: true });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.glow).toBe(0);
+    expect(result.current.suggestCall).toBe(true);
+  });
+
+  it('a worried message never uses a free chat', async () => {
+    const { result } = setup();
+    await sendResult(result, 'my dad hits me');
+    expect(result.current.freeChatsLeftToday).toBe(GLOW.freeChatsPerDay);
+  });
+
+  it('a reply with suggestCall refunds the chat (the AI spotted a worry the keywords missed)', async () => {
+    seed({ chatsUsed: GLOW.freeChatsPerDay, glow: 4 });
+    fetchMock.mockReturnValueOnce(ok(aiReply({ suggestCall: true })));
+    const { result } = setup();
+    await sendResult(result, 'nobody wants to sit next to me');
+    expect(result.current.glow).toBe(4); // paid 1, then refunded
+  });
+
+  it('... and gives back a free chat the same way', async () => {
+    seed({ chatsUsed: 5 });
+    fetchMock.mockReturnValueOnce(ok(aiReply({ suggestCall: true })));
+    const { result } = setup();
+    await sendResult(result, 'nobody wants to sit next to me');
+    expect(result.current.freeChatsLeftToday).toBe(GLOW.freeChatsPerDay - 5);
+  });
+
+  it('spendGlow returns true when spent, false when not enough or invalid', () => {
+    seed({ glow: 6 });
+    const { result } = setup();
+    let r;
+    act(() => {
+      r = result.current.spendGlow(5, 'game');
+    });
+    expect(r).toBe(true);
+    expect(result.current.glow).toBe(1);
+    act(() => {
+      r = result.current.spendGlow(5, 'game');
+    });
+    expect(r).toBe(false);
+    act(() => {
+      r = result.current.spendGlow(1, 'candy');
+    });
+    expect(r).toBe(false);
+    expect(result.current.glow).toBe(1);
+  });
+
+  it('startGameRound: free rounds first, then Glow, then false', () => {
+    seed({ glow: GLOW.gameRoundCost });
+    const { result } = setup();
+    const start = () => {
+      let r;
+      act(() => {
+        r = result.current.actions.startGameRound();
+        result.current.actions.completeActivity('catch-the-glow');
+      });
+      return r;
+    };
+    for (let i = 0; i < GLOW.freeGameRoundsPerDay; i++) expect(start()).toBe(true);
+    expect(result.current.gameRoundsLeftToday).toBe(0);
+    expect(result.current.glow).toBe(GLOW.gameRoundCost);
+    expect(start()).toBe(true); // a paid round
+    expect(result.current.glow).toBe(0);
+    expect(start()).toBe(false);
+  });
+
+  it('another tab saving mid-round (e.g. /parent) doesn\'t cancel the paid round\'s reward', () => {
+    const { result } = setup();
+    act(() => {
+      result.current.actions.startGameRound();
+    });
+    const friendship = result.current.pet.friendship;
+    act(() => {
+      // the other tab's copy never has an open round (rounds belong to the tab playing them)
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...saved(), roundOpen: false }));
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }));
+    });
+    act(() => {
+      result.current.actions.completeActivity('catch-the-glow');
+    });
+    expect(result.current.pet.friendship).toBeGreaterThan(friendship);
+  });
+
+  it('a new day brings the free chats and rounds back (Glow is kept)', async () => {
+    seed({ chatsUsed: GLOW.freeChatsPerDay, gameRoundsUsed: 3, glow: 12 });
+    const { result } = setup();
+    expect(result.current.freeChatsLeftToday).toBe(0);
+    vi.setSystemTime(new Date(2026, 10, 29, 8, 0, 0));
+    await advance(1000);
+    expect(result.current.freeChatsLeftToday).toBe(GLOW.freeChatsPerDay);
+    expect(result.current.gameRoundsLeftToday).toBe(GLOW.freeGameRoundsPerDay);
+    expect(result.current.glow).toBe(12);
   });
 });
