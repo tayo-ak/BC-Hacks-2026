@@ -46,12 +46,15 @@ npm run build
 app/
   page.js                 the kid device (renders <PetApp />)
   api/chat/route.js       POST /api/chat (AI + fallback + privacy filter)
+  parent/                 the grown-ups page at /parent (PIN, tasks, today's summary)
 components/
   PetApp.jsx              calls usePet() once and wires the device
   Device.jsx              casing, Feed / Nap / Play, hidden logo-hold reset
   Screen.jsx              tabs + loading state
   icons.jsx               shared line icons
   tabs/                   PetTab, TasksTab, GamesTab, ChatTab (+ pet/, chat/ pieces)
+  games/                  Catch the Glow, Cloud Float
+  RewardBurst.jsx         the "+10 GLOW / FRIEND" celebration
 lib/
   contract.js             the shared agreement: constants, timing, usePet() shape, chat API
   petEngine.js            ALL pet rules as pure functions (drift, care, moods, tasks, games)
@@ -62,6 +65,8 @@ lib/
   chatFallback.js         keyword replies + "needs a grown-up" detection
   prompt.js               Lumo's kid-safe system prompt
   activities.js           games + task ideas
+  dayLog.js               today's summary for the parent (labels only, never the chat)
+  parentPin.js            the demo-level parent PIN
 tests/                    Vitest + React Testing Library (setup.js = shared jsdom stand-ins)
 public/pet/               the designer's sprites go here (<mood>.png, idle.png)
 ```
