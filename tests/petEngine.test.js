@@ -30,6 +30,7 @@ describe('createPet / resetPet', () => {
     expect(r.messages).toHaveLength(1);
     expect(r.friendship).toBe(fresh().friendship);
     expect(E.cooldownsAt(r, NOW + 1000).feed).toBe(false);
+    expect(E.moodAt(r, NOW + 1000, {}, T)).toBe('excited'); // visible sign that the reset worked
   });
 });
 
@@ -84,6 +85,16 @@ describe('care: Feed / Play / Nap', () => {
 
   it('friendship never goes above 100', () => {
     expect(E.care({ ...fresh(), friendship: 99 }, 'play', NOW, T).friendship).toBe(100);
+  });
+
+  it('Nap shows sleepy even right after a chat reply (the chat mood must not hide it)', () => {
+    const chatted = E.applyChatReply(fresh(), { emotion: 'happy' }, NOW, T);
+    const napping = E.care(chatted, 'sleep', NOW + 500, T);
+    expect(E.moodAt(napping, NOW + 1000, {}, T)).toBe('sleepy');
+  });
+
+  it('records the last care press (for the "+3 ♥" pop)', () => {
+    expect(E.care(fresh(), 'play', NOW, T).lastCare).toEqual({ action: 'play', amount: CARE_REWARD, at: NOW });
   });
 
   it('Nap = sleepy for napMs; Feed/Play wake the pet up', () => {

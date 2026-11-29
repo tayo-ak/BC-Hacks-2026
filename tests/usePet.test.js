@@ -105,6 +105,16 @@ describe('Feed / Play / Nap', () => {
     expect(result.current.pet.friendship).toBe(friendship + 2 * CARE_REWARD);
   });
 
+  it('reports a care press briefly (for the "+3 ♥" pop), not after a refresh', async () => {
+    const { result, unmount } = setup();
+    act(() => result.current.actions.play());
+    expect(result.current.lastCare).toMatchObject({ action: 'play', amount: CARE_REWARD });
+    await advance(2000);
+    expect(result.current.lastCare).toBeNull();
+    unmount();
+    expect(setup().result.current.lastCare).toBeNull();
+  });
+
   it('Nap makes the pet sleepy for a while, then it wakes up', async () => {
     const { result } = setup();
     act(() => result.current.actions.sleep());

@@ -14,8 +14,8 @@ const MOOD_BADGE = {
   happy: null,
   excited: '✨ Yay!',
   sleepy: '💤 Zzz',
-  hungry: '🍎 Hungry',
-  sad: '💧 Sad',
+  hungry: '🍎 Snack?',
+  sad: '💧 Needs a hug',
   talking: '💬 …',
 };
 
@@ -23,7 +23,7 @@ const MOOD_BADGE = {
  * Props come from usePet() (see lib/contract.js) via PetApp → Screen.
  * Feed / Nap / Play are the device's physical buttons, so they're not on this screen.
  */
-export default function PetTab({ pet, contacts = [], suggestCall = false }) {
+export default function PetTab({ pet, contacts = [], suggestCall = false, lastCare = null }) {
   const sprite = useSprite(pet.mood);
 
   // The device is connected to one parent: the first contact.
@@ -58,6 +58,12 @@ export default function PetTab({ pet, contacts = [], suggestCall = false }) {
       </div>
 
       <div className={styles.petStage}>
+        {/* "+3 ♥" floats up after a Feed / Play / Nap press (key = replay on every press) */}
+        {lastCare && (
+          <span key={lastCare.at} className={styles.carePop} aria-hidden="true">
+            +{lastCare.amount} ♥
+          </span>
+        )}
         {MOOD_BADGE[pet.mood] && (
           <span className={styles.moodBadge} aria-hidden="true">
             {MOOD_BADGE[pet.mood]}

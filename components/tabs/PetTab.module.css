@@ -85,14 +85,45 @@
   position: absolute;
   top: 0;
   right: 0;
-  padding: 0.6cqw 2cqw;
+  padding: 1cqw 2.5cqw;
   border: 2px solid var(--outline);
   border-radius: 999px;
   background: var(--cream);
-  font-size: 3.2cqw;
+  font-size: 4cqw;
   font-weight: 700;
   letter-spacing: 0.05em;
   line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* "+3 ♥" after a care press: floats up and fades out */
+.carePop {
+  position: absolute;
+  top: 2cqw;
+  left: 0;
+  font-size: 5cqw;
+  font-weight: 700;
+  color: var(--plum-ink);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: carePop 1.5s steps(6) forwards;
+}
+
+@keyframes carePop {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-6cqw);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carePop {
+    animation: none;
+  }
 }
 
 /* Napping: the pet stops bouncing */

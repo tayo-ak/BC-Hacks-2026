@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppleIcon, HeartIcon, MoonIcon } from './icons';
 import styles from './Device.module.css';
 
@@ -11,16 +11,17 @@ import styles from './Device.module.css';
  * onFeed / onNap / onPlay: tap handlers.
  * resting: { feed, nap, play }, true greys that button out (cooldown or still loading).
  */
-const LOGO_HOLD_MS = 3000;
+const LOGO_HOLD_MS = 5000; // long on purpose, so a child resting a finger there won't reset the pet
 
 export default function Device({ children, onFeed, onNap, onPlay, onLogoHold, resting = {} }) {
-  // Hidden: holding the LUMO logo for 3 s calls onLogoHold (used to reset the pet between rehearsals).
+  // Hidden: holding the LUMO logo for 5 s calls onLogoHold (used to reset the pet between rehearsals).
   const logoTimer = useRef(null);
   const startLogoHold = () => {
     clearTimeout(logoTimer.current);
     if (onLogoHold) logoTimer.current = setTimeout(onLogoHold, LOGO_HOLD_MS);
   };
   const cancelLogoHold = () => clearTimeout(logoTimer.current);
+  useEffect(() => () => clearTimeout(logoTimer.current), []);
 
   const buttons = [
     { id: 'feed', label: 'Feed', Icon: AppleIcon, onClick: onFeed, className: styles.feed },

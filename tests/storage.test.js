@@ -81,6 +81,29 @@ describe('sanitize', () => {
     expect(s.suggestedActivity).toBeNull();
   });
 
+  it('keeps the current suggestion (looked up again by id), drops it if the task is gone', () => {
+    const pet = createPet(NOW);
+    const task = pet.parentTasks[0];
+    expect(sanitize({ ...pet, suggestedActivity: { id: task.id } }, NOW).suggestedActivity).toEqual(task);
+    const withoutTask = { ...pet, parentTasks: pet.parentTasks.slice(1), suggestedActivity: { id: task.id } };
+    expect(sanitize(withoutTask, NOW).suggestedActivity).toBeNull();
+  });
+
+  it('every task is worth the contract amount; duplicate ids removed; future times capped', () => {
+    const s = sanitize(
+      {
+        version: 1,
+        parentTasks: [{ id: 'a', title: 'A', reward: -50 }, { id: 'a', title: 'A again' }, { id: 'b', title: 'B', reward: 999 }],
+        lastFedAt: NOW + 10 * 3_600_000,
+        lastDriftAt: NOW + 10 * 3_600_000,
+      },
+      NOW,
+    );
+    expect(s.parentTasks.map((t) => [t.id, t.reward])).toEqual([['a', 10], ['b', 10]]);
+    expect(s.lastFedAt).toBe(NOW);
+    expect(s.lastDriftAt).toBe(NOW);
+  });
+
   it('keeps at most 30 messages', () => {
     const messages = Array.from({ length: 50 }, (_, i) => ({ role: 'user', text: `m${i}` }));
     const s = sanitize({ version: 1, messages }, NOW);
